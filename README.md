@@ -6,7 +6,16 @@ An offline Windows desktop tool for water-sensitive paper coverage and normalize
 
 ## ダウンロード
 
-[最新版のリリース](https://github.com/osushimeister/wsp-analyzer-95/releases/latest)からWindows用の配布ZIPを入手できます。ZIP内のセットアップを実行するか、アプリ本体を直接起動してください。Pythonの追加インストールは不要です。対応するソースコードも各リリースから取得できます。
+Windows版 v1.0.4 は、用途に応じて次の2種類から選べます。
+
+| 配布形式 | 内容・用途 | ダウンロード |
+| --- | --- | --- |
+| インストーラ単体（通常はこちら） | インストール・既存版の更新に必要なセットアップだけ。ZIPのダウンロードや展開は不要です。約73 MB。 | [WSPAnalyzer95-Setup-1.0.4.exe](https://github.com/osushimeister/wsp-analyzer-95/releases/download/v1.0.4/WSPAnalyzer95-Setup-1.0.4.exe) |
+| フルコンポーネント版 | インストーラ、直接起動できるアプリ本体、対応するソースコード、説明書、ライセンス文書をまとめた従来のZIP。 | [WSPAnalyzer95-1.0.4-Windows-x64.zip](https://github.com/osushimeister/wsp-analyzer-95/releases/download/v1.0.4/WSPAnalyzer95-1.0.4-Windows-x64.zip) |
+
+どちらもPythonの追加インストールは不要です。インストーラ単体はダウンロードしたEXEを実行してください。フルコンポーネント版はZIPを展開し、セットアップを実行するか、`WSPAnalyzer95.exe` を直接起動します。両方とも同じバージョンのアプリです。
+
+[リリースページ](https://github.com/osushimeister/wsp-analyzer-95/releases/latest)には各ファイルとSHA-256を掲載しています。対応する[ソースコード（v1.0.4）](https://github.com/osushimeister/wsp-analyzer-95/archive/refs/tags/v1.0.4.zip)は単独でも取得できます。
 
 ## 主な機能
 
