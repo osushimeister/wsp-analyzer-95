@@ -1,0 +1,10 @@
+* text=auto
+*.py text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.json text eol=lf
+*.nsi text eol=lf
+*.cmd text eol=crlf
+*.png binary
+LICENSE text eol=lf
+COPYRIGHT text eol=lf
