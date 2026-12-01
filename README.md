@@ -4,6 +4,10 @@
 
 An offline Windows desktop tool for water-sensitive paper coverage and normalized spray-distribution analysis.
 
+## ダウンロード
+
+[最新版のリリース](https://github.com/osushimeister/wsp-analyzer-95/releases/latest)からWindows用の配布ZIPを入手できます。ZIP内のセットアップを実行するか、アプリ本体を直接起動してください。Pythonの追加インストールは不要です。対応するソースコードも各リリースから取得できます。
+
 ## 主な機能
 
 - 感水紙の縦・横の枚数、配置間隔、実験全体の散布量を入力。

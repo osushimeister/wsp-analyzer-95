@@ -152,9 +152,12 @@ class WidgetTests(unittest.TestCase):
         try:
             Application(root)
             root.update()
-            root.geometry("1120x780")
+            # Fit the hosted Windows desktop as well as larger local displays.
+            width = max(980,min(1120,root.winfo_screenwidth()-60))
+            height = max(700,min(780,root.winfo_screenheight()-80))
+            root.geometry(f"{width}x{height}+0+0")
             root.update()
-            self.assertEqual(root.winfo_width(),1120)
+            self.assertEqual(root.winfo_width(),width)
             root.state("zoomed")
             root.update()
             self.assertEqual(root.state(),"zoomed")
@@ -168,7 +171,7 @@ class WidgetTests(unittest.TestCase):
             root.update()
             self.assertEqual(root.state(),"normal")
             self.assertFalse(root.overrideredirect())
-            self.assertEqual(root.winfo_width(),1120)
+            self.assertEqual(root.winfo_width(),width)
         finally:
             root.destroy()
 

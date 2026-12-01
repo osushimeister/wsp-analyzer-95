@@ -14,7 +14,7 @@ class DialogTests(unittest.TestCase):
         self.root.geometry("1000x750")
         self.root.update()
         self.temp = tempfile.TemporaryDirectory()
-        self.folder = Path(self.temp.name)
+        self.folder = Path(self.temp.name).resolve()
 
     def tearDown(self):
         self.root.destroy()
