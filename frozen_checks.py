@@ -115,6 +115,16 @@ def run_checks(report_path):
         result["checks"]["both_heatmap_modes"] = True
         app.apply_coverage_range({'coverage_vmin':5.,'coverage_vmax':20.})
         assert app.figure.axes[0].images[0].get_clim()==(5.,20.)
+        app.view.set('profiles')
+        app.render_result()
+        assert str(app.coverage_range_button.cget('state'))=='normal'
+        assert all(ax.get_ylim()==(5.,20.) for ax in app.figure.axes)
+        app.apply_coverage_range({'coverage_vmin':3.,'coverage_vmax':18.})
+        assert all(ax.get_ylim()==(3.,18.) for ax in app.figure.axes)
+        app.view.set('heatmap')
+        app.render_result()
+        assert app.figure.axes[0].images[0].get_clim()==(3.,18.)
+        result['checks']['coverage_limits_shared_by_heatmap_and_profiles'] = True
         range_dialog = CoverageRangeDialog(root,cfg)
         range_dialog.reset_button.invoke()
         range_dialog.apply()

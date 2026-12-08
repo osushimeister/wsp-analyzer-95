@@ -1028,7 +1028,7 @@ class Application:
         for child in self.result_frame.winfo_children():
             child.destroy()
         mode,view = self.metric.get(),self.view.get()
-        if mode=='coverage' and view=='heatmap':
+        if mode=='coverage' and view in {'heatmap','profiles'}:
             self.coverage_range_controls.pack(fill="x",pady=(0,7),before=self.figure_title_controls)
             self.coverage_range_button.configure(state='normal')
         else:
@@ -1097,7 +1097,7 @@ class Application:
         self.render_result()
 
     def edit_coverage_range(self):
-        if self.busy or self.page!=2 or self.metric.get()!='coverage' or self.view.get()!='heatmap':
+        if self.busy or self.page!=2 or self.metric.get()!='coverage' or self.view.get() not in {'heatmap','profiles'}:
             return
         dialog = CoverageRangeDialog(self.root,self.config)
         settings = dialog.show(focus=dialog.entries[0])

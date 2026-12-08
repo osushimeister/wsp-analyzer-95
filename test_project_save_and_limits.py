@@ -15,7 +15,7 @@ import numpy as np
 from analysis import Card,Config,analyze_card,parse_project,project_payload,coverage_grid,volume_grid
 from app import Application
 from color_dialog import CoverageRangeDialog
-from outputs import heatmap,export_results
+from outputs import heatmap,profiles,export_file,export_results
 from test_analysis import synthetic
 
 
@@ -71,6 +71,23 @@ class SaveTests(unittest.TestCase):
 
 
 class CoverageLimitTests(unittest.TestCase):
+    def test_profiles_share_bounds_and_keep_means_missing_data_and_volume_scale(self):
+        data=np.array([[0.,8.,np.nan],[2.,20.,np.nan]])
+        cfg=Config(rows=2,cols=3,dx=2.,dy=3.,coverage_vmin=1.,coverage_vmax=5.)
+        expected=([1.,14.,np.nan],[4.,11.])
+        for lo,hi in ((1.,5.),(-5.,120.),(0.,100.)):
+            fig=profiles(replace(cfg,coverage_vmin=lo,coverage_vmax=hi),data)
+            for ax,mean in zip(fig.axes,expected):
+                self.assertEqual(ax.get_ylim(),(lo,hi))
+                np.testing.assert_allclose(ax.lines[0].get_ydata(),mean,equal_nan=True)
+            fig.clear()
+        fig=profiles(cfg,np.full(data.shape,np.nan))
+        self.assertTrue(all(ax.get_ylim()==(1.,5.) for ax in fig.axes));fig.clear()
+        default=profiles(Config(rows=2,cols=3,dx=2.,dy=3.),data,'volume')
+        custom=profiles(cfg,data,'volume')
+        self.assertEqual([ax.get_ylim() for ax in default.axes],[ax.get_ylim() for ax in custom.axes])
+        default.clear();custom.clear()
+
     def test_bounds_change_colors_without_changing_values_or_volume_scale(self):
         data=np.array([[0.,2.],[6.,np.nan]])
         cfg=Config(rows=2,cols=2,coverage_vmin=1.,coverage_vmax=5.)
@@ -117,8 +134,21 @@ class CoverageLimitTests(unittest.TestCase):
             self.assertTrue(app.changed)
             app.palette_reset_button.invoke()
             self.assertEqual(app.figure.axes[0].images[0].get_clim(),(.5,3.))
+            app.view.set('profiles');app.render_result();root.update()
+            self.assertEqual(str(app.coverage_range_button.cget('state')),'normal')
+            self.assertTrue(app.coverage_range_controls.winfo_ismapped())
+            self.assertTrue(all(ax.get_ylim()==(.5,3.) for ax in app.figure.axes))
+            with patch('app.CoverageRangeDialog') as dialog_class:
+                dialog_class.return_value.show.return_value={'coverage_vmin':1.,'coverage_vmax':4.}
+                app.coverage_range_button.invoke()
+                dialog_class.assert_called_once_with(root,app.config)
+            self.assertTrue(all(ax.get_ylim()==(1.,4.) for ax in app.figure.axes))
+            app.view.set('heatmap');app.render_result()
+            self.assertEqual(app.figure.axes[0].images[0].get_clim(),(1.,4.))
+            app.view.set('table');app.render_result()
+            self.assertEqual(str(app.coverage_range_button.cget('state')),'disabled')
             app.show_setup()
-            self.assertEqual((app.read_config().coverage_vmin,app.read_config().coverage_vmax),(.5,3.))
+            self.assertEqual((app.read_config().coverage_vmin,app.read_config().coverage_vmax),(1.,4.))
             app.show_results();app.metric.set('volume');app.render_result()
             self.assertEqual(str(app.coverage_range_button.cget('state')),'disabled')
         finally:
@@ -132,7 +162,18 @@ class CoverageLimitTests(unittest.TestCase):
             card.coverage=analyze_card(image,card)[0]
             cfg=Config(rows=1,cols=1,coverage_vmin=5.,coverage_vmax=15.)
             cards={(0,0):card};cov=coverage_grid(cfg,cards)
-            out=export_results(folder,cfg,cards,cov,volume_grid(cfg,cov))
+            rendered=[]
+            def checked_profiles(config,grid,kind='coverage'):
+                fig=profiles(config,grid,kind)
+                if kind=='coverage':
+                    rendered.append([ax.get_ylim() for ax in fig.axes])
+                return fig
+            volumes=volume_grid(cfg,cov)
+            with patch('outputs.profiles',side_effect=checked_profiles):
+                export_file(Path(folder)/'profile.svg',cfg,cards,cov,volumes,view='profiles')
+                out=export_results(folder,cfg,cards,cov,volumes)
+            self.assertEqual(rendered,[[(5.,15.),(5.,15.)]]*2)
+            self.assertIn('<svg',(Path(folder)/'profile.svg').read_text(encoding='utf-8'))
             with (out/'coverage.csv').open(encoding='utf-8-sig') as f:row=next(csv.DictReader(f))
             self.assertEqual(float(row['coverage_percent']),card.coverage)
             metadata=json.loads((out/'metadata.json').read_text(encoding='utf-8'))

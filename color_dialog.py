@@ -16,11 +16,11 @@ FONT = ("MS UI Gothic",10)
 
 class CoverageRangeDialog(Modal):
     def __init__(self,parent,config):
-        super().__init__(parent,"被覆率ヒートマップの表示範囲",width=490)
+        super().__init__(parent,"被覆率の表示範囲",width=490)
         self.config = config
         self.variables = {key:tk.StringVar(self.owner,value=str(getattr(config,key)))
                           for key in ('coverage_vmin','coverage_vmax')}
-        tk.Label(self.body,text="被覆率のカラーバーの下限・上限を指定します。",bg=BG,font=FONT).pack(anchor="w")
+        tk.Label(self.body,text="ヒートマップと方向別グラフに共通の下限・上限を指定します。",bg=BG,font=FONT,wraplength=430,justify="left").pack(anchor="w")
         form = tk.Frame(self.body,bg=BG)
         form.pack(fill="x",pady=10)
         self.entries = []
@@ -30,7 +30,7 @@ class CoverageRangeDialog(Modal):
             field.grid(row=row,column=1,sticky="w")
             field.bind('<Return>',lambda e:(self.apply(),'break')[1])
             self.entries.append(field)
-        tk.Label(self.body,text="範囲外の値は端の色で表示します。数値データは変わりません。",bg=BG,font=FONT,wraplength=430,justify="left").pack(anchor="w")
+        tk.Label(self.body,text="範囲外はヒートマップでは端の色で示し、グラフでは表示しません。数値データは変わりません。",bg=BG,font=FONT,wraplength=430,justify="left").pack(anchor="w")
         self.validation = tk.StringVar(self.owner)
         tk.Label(self.body,textvariable=self.validation,bg=BG,fg="#800000",font=FONT,wraplength=430,justify="left").pack(fill="x",pady=8)
         actions = tk.Frame(self.body,bg=BG)

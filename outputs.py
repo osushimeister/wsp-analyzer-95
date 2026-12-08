@@ -248,9 +248,13 @@ def profiles(config, grid, kind="coverage"):
     data = grid if coverage else grid/(config.dx*config.dy)
     unit = "平均被覆率 (%)" if coverage else MEAN_VOLUME_LABEL
     finite = data[np.isfinite(data)]
-    upper = 100 if coverage else (max(float(np.nanmax(_means(data,0))),float(np.nanmax(_means(data,1))))*1.12 if finite.size else 1)
-    if upper<=0:
-        upper = 1
+    if coverage:
+        lower,upper = coverage_limits(config)
+    else:
+        lower = 0
+        upper = max(float(np.nanmax(_means(data,0))),float(np.nanmax(_means(data,1))))*1.12 if finite.size else 1
+        if upper<=0:
+            upper = 1
     for panel,(axis, subplot, spacing, label) in enumerate([(0,121,config.dx,"x"), (1,122,config.dy,"y")]):
         ax = fig.add_subplot(subplot)
         mean = _means(data, axis)
@@ -265,7 +269,7 @@ def profiles(config, grid, kind="coverage"):
         apply_label(ax.xaxis.label,config,kind,'profiles',f'x{suffix}_label')
         apply_label(ax.yaxis.label,config,kind,'profiles',f'y{suffix}_label')
         apply_label(panel_title,config,kind,'profiles',f'panel{suffix}_title')
-        ax.set_ylim(0,upper)
+        ax.set_ylim(lower,upper)
         ax.yaxis.set_major_locator(MaxNLocator(nbins=5,min_n_ticks=3))
         ax.yaxis.set_major_formatter(_number_formatter())
         _position_ticks(ax.xaxis,len(mean),spacing)
