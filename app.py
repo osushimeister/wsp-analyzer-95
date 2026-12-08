@@ -89,6 +89,8 @@ class CardEditor(tk.Toplevel):
         self.protocol("WM_DELETE_WINDOW",self.destroy)
         apply_classic_frame(self)
         self.threshold = tk.DoubleVar(self,value=previous.threshold if previous else .02)
+        self.yellow_threshold = tk.DoubleVar(self,value=previous.yellow_threshold if previous else .15)
+        self.classification_mode = tk.StringVar(self,value=previous.classification_mode if previous else "yellow")
         self.margin = tk.DoubleVar(self,value=previous.margin if previous else 2)
         self.confirmed = tk.BooleanVar(self,value=False)
         self.pending = None
@@ -110,13 +112,24 @@ class CardEditor(tk.Toplevel):
         controls.pack(fill="x",padx=12,pady=6)
         button(controls,"自動検出をやり直す",self.redetect).pack(side="left")
         button(controls,"四隅を順にクリック",self.start_points).pack(side="left",padx=8)
+        button(controls,"画像全体を使う",self.use_whole_image).pack(side="left")
         label(controls,Path(path).name,font=SMALL,anchor="e").pack(side="right",fill="x",expand=True)
+        method = tk.Frame(self,bg=BG)
+        method.pack(fill="x",padx=12)
+        label(method,"判定方式").pack(side="left",padx=(0,8))
+        for text,value in [("黄色基準（推奨）","yellow"),("青色基準（従来）","blue")]:
+            tk.Radiobutton(method,text=text,variable=self.classification_mode,value=value,
+                           bg=BG,font=FONT,activebackground=BG).pack(side="left",padx=4)
+        self.classification_hint = label(self,"",font=SMALL,anchor="w")
+        self.classification_hint.pack(fill="x",padx=16)
         settings = tk.Frame(self,bg=BG)
         settings.pack(fill="x",padx=12)
-        label(settings,"液滴判定のしきい値").pack(side="left")
-        tk.Scale(settings,variable=self.threshold,from_=-.3,to=.4,resolution=.005,
+        self.threshold_label = label(settings,"黄色の判定しきい値")
+        self.threshold_label.pack(side="left")
+        self.threshold_scale = tk.Scale(settings,variable=self.yellow_threshold,from_=0,to=1,resolution=.005,
                  orient="horizontal",length=240,bg=BG,highlightthickness=0,
-                 font=SMALL,command=lambda v:self.schedule_preview()).pack(side="left",padx=8)
+                 font=SMALL,command=lambda v:self.schedule_preview())
+        self.threshold_scale.pack(side="left",padx=8)
         label(settings,"縁の除外 (%)").pack(side="left",padx=(15,4))
         tk.Spinbox(settings,textvariable=self.margin,from_=0,to=15,increment=.5,width=5,
                    font=FONT,bg="white",command=self.schedule_preview).pack(side="left")
@@ -143,9 +156,11 @@ class CardEditor(tk.Toplevel):
             button(bottom,"no data に戻す",self.remove).pack(side="left",padx=5)
         self.point_mode = None
         self.threshold.trace_add("write",lambda *args:self.schedule_preview())
+        self.yellow_threshold.trace_add("write",lambda *args:self.schedule_preview())
+        self.classification_mode.trace_add("write",lambda *args:self.update_classification_controls())
         self.margin.trace_add("write",lambda *args:self.schedule_preview())
+        self.update_classification_controls()
         self.bind("<Escape>",lambda e:self.destroy())
-        self.pending = self.after(80,self.preview)
         self.update_idletasks()
         self.deiconify()
         self.wait_visibility()
@@ -207,6 +222,26 @@ class CardEditor(tk.Toplevel):
         self.draw_source()
         self.preview()
 
+    def use_whole_image(self):
+        w,h = self.image.size
+        self.corners = [[0,0],[w-1,0],[w-1,h-1],[0,h-1]]
+        self.detection = "whole_image"
+        self.point_mode = None
+        self.confirmed.set(False)
+        self.draw_source()
+        self.preview()
+
+    def update_classification_controls(self):
+        if self.classification_mode.get() == "yellow":
+            self.threshold_scale.configure(variable=self.yellow_threshold,from_=0,to=1)
+            self.threshold_label.configure(text="黄色の判定しきい値")
+            self.classification_hint.configure(text="黄色でない部分を感水と判定します。値を上げるほど被覆部分が増えます。反射・汚れも確認してください。")
+        else:
+            self.threshold_scale.configure(variable=self.threshold,from_=-.3,to=.4)
+            self.threshold_label.configure(text="青色の判定しきい値")
+            self.classification_hint.configure(text="青色の部分を感水と判定します。値を下げるほど被覆部分が増えます。黒に近い染みは対象外です。")
+        self.schedule_preview()
+
     def schedule_preview(self):
         self.confirmed.set(False)
         if self.pending:
@@ -215,7 +250,8 @@ class CardEditor(tk.Toplevel):
 
     def make_card(self):
         return Card(self.path,[p[:] for p in self.corners],float(self.threshold.get()),float(self.margin.get()),
-                    source_size=list(self.image.size),detection=self.detection,source_sha256=self.digest)
+                    source_size=list(self.image.size),detection=self.detection,source_sha256=self.digest,
+                    classification_mode=self.classification_mode.get(),yellow_threshold=float(self.yellow_threshold.get()))
 
     def preview(self):
         if self.pending:

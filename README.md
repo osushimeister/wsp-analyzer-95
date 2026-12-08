@@ -6,21 +6,21 @@ An offline Windows desktop tool for water-sensitive paper coverage and normalize
 
 ## ダウンロード
 
-Windows版 v1.0.4 は、用途に応じて次の2種類から選べます。
+Windows版 v1.0.5 は、用途に応じて次の2種類から選べます。
 
 | 配布形式 | 内容・用途 | ダウンロード |
 | --- | --- | --- |
-| インストーラ単体（通常はこちら） | インストール・既存版の更新に必要なセットアップだけ。ZIPのダウンロードや展開は不要です。約73 MB。 | [WSPAnalyzer95-Setup-1.0.4.exe](https://github.com/osushimeister/wsp-analyzer-95/releases/download/v1.0.4/WSPAnalyzer95-Setup-1.0.4.exe) |
-| フルコンポーネント版 | インストーラ、直接起動できるアプリ本体、対応するソースコード、説明書、ライセンス文書をまとめたZIP。 | [WSPAnalyzer95-1.0.4-Windows-x64.zip](https://github.com/osushimeister/wsp-analyzer-95/releases/download/v1.0.4/WSPAnalyzer95-1.0.4-Windows-x64.zip) |
+| インストーラ単体（通常はこちら） | インストール・既存版の更新に必要なセットアップだけ。ZIPのダウンロードや展開は不要です。約73 MB。 | [WSPAnalyzer95-Setup-1.0.5.exe](https://github.com/osushimeister/wsp-analyzer-95/releases/download/v1.0.5/WSPAnalyzer95-Setup-1.0.5.exe) |
+| フルコンポーネント版 | インストーラ、直接起動できるアプリ本体、対応するソースコード、説明書、ライセンス文書をまとめたZIP。 | [WSPAnalyzer95-1.0.5-Windows-x64.zip](https://github.com/osushimeister/wsp-analyzer-95/releases/download/v1.0.5/WSPAnalyzer95-1.0.5-Windows-x64.zip) |
 
 どちらもPythonの追加インストールは不要です。インストーラ単体はダウンロードしたEXEを実行してください。フルコンポーネント版はZIPを展開し、セットアップを実行するか、`WSPAnalyzer95.exe` を直接起動します。両方とも同じバージョンのアプリです。
 
-[リリースページ](https://github.com/osushimeister/wsp-analyzer-95/releases/latest)には各ファイルとSHA-256を掲載しています。対応する[ソースコード（v1.0.4）](https://github.com/osushimeister/wsp-analyzer-95/archive/refs/tags/v1.0.4.zip)は単独でも取得できます。
+[リリースページ](https://github.com/osushimeister/wsp-analyzer-95/releases/latest)には各ファイルとSHA-256を掲載しています。対応する[ソースコード（v1.0.5）](https://github.com/osushimeister/wsp-analyzer-95/archive/refs/tags/v1.0.5.zip)は単独でも取得できます。
 
 ## 主な機能
 
 - 感水紙の縦・横の枚数、配置間隔、実験全体の散布量を入力。
-- 背景付きの画像から紙を検出し、四隅の手動調整・台形補正・青色の液滴判定を確認。
+- 背景付きの画像から紙を検出し、四隅の手動調整・台形補正・黄色を基準にした液滴判定を確認（従来の青色基準にも切替可能）。
 - 被覆率と推定散布量のヒートマップ、方向別グラフ、数値表を表示。
 - 区画ごとの表示と補間表示を切り替え、欠測区画は欠測のまま保持。
 - カラーマップ・下限と上限の色、図のタイトル・軸・凡例などを編集。日本語・数式・斜体に対応。
@@ -73,6 +73,7 @@ py -m venv .venv
 
 1. 配置と散布量を入力し、画像入力画面へ進みます。
 2. 区画をクリックして画像を選びます。紙の四隅・液滴の判定・縁の除外を確認して登録します。
+   新規画像は「黄色基準（推奨）」で、黄色でない部分を感水として判定します。黒に近い濃い染みも対象です。しきい値を上げると被覆部分が増えます。感水紙だけが写った画像は「画像全体を使う」で四隅を合わせられます。保存済みの旧形式の実験は従来の青色基準を保持します。
 3. 「確定して解析する」で結果を表示します。未登録の区画は `no data` として扱います。
 4. 被覆率／推定散布量と、ヒートマップ／方向別グラフ／数値表を切り替えます。
 5. 「配色設定…」「図中文字…」で、表示中の図の配色や文字を編集できます。数式は `$x_i$` や `$\frac{A_d}{A}$` の形式で入力します。日本語は `$` の外に入力できます。

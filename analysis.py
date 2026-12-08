@@ -10,7 +10,7 @@ from PIL import Image, ImageOps
 from scipy import ndimage
 from scipy.spatial import ConvexHull, QhullError
 
-VERSION = "1.0.4"
+VERSION = "1.0.5"
 ASSUMPTION = (
     "被覆率に比例して総散布量を有効区画に配分した推定値。"
     "全散布量が有効区画内に到達し、被覆率と付着量が比例すると仮定する。"
@@ -65,6 +65,8 @@ class Card:
     detection: str = "manual"
     confirmed: bool = True
     source_sha256: str = ""
+    classification_mode: str = "yellow"
+    yellow_threshold: float = 0.15
 
     def to_dict(self):
         return asdict(self)
@@ -184,16 +186,30 @@ def rectify(image, corners, width=1520):
         raise ValueError("四隅の位置を確認してください。") from exc
     return image.transform((width, height), Image.Transform.PERSPECTIVE, coeff, Image.Resampling.BICUBIC)
 
-def analyze_card(image, card, width=1520):
+def validate_classification(card):
+    if card.classification_mode not in ("yellow", "blue"):
+        raise ValueError("液滴判定方式が不正です。")
     if not math.isfinite(card.threshold) or not -.3 <= card.threshold <= .4:
         raise ValueError("液滴判定しきい値は-0.30～0.40にしてください。")
+    if not math.isfinite(card.yellow_threshold) or not 0 <= card.yellow_threshold <= 1:
+        raise ValueError("黄色の判定しきい値は0～1にしてください。")
+
+
+def analyze_card(image, card, width=1520):
+    validate_classification(card)
     if not math.isfinite(card.margin) or not 0 <= card.margin <= 15:
         raise ValueError("縁の除外率は0～15%にしてください。")
     crop = rectify(image, card.corners, width)
-    a, _, _ = _color_properties(crop)
+    a = np.asarray(crop, dtype=np.float32) / 255
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    sat = (a.max(-1) - a.min(-1)) / np.maximum(a.max(-1), 1/255)
-    mask = ((b-r) > card.threshold) & (b >= g*.80) & (sat > .12) & (a.max(-1) > .08)
+    if card.classification_mode == "yellow":
+        # Normalized yellow excess stays stable under uniform dimming. A
+        # neutral or black pixel has zero excess and is counted as wet.
+        yellow_score = (np.minimum(r,g)-b) / np.maximum(a.max(-1),1/255)
+        mask = yellow_score <= card.yellow_threshold
+    else:
+        sat = (a.max(-1) - a.min(-1)) / np.maximum(a.max(-1), 1/255)
+        mask = ((b-r) > card.threshold) & (b >= g*.80) & (sat > .12) & (a.max(-1) > .08)
     mx, my = round(crop.width*card.margin/100), round(crop.height*card.margin/100)
     valid = np.zeros(mask.shape, dtype=bool)
     valid[my:crop.height-my or None, mx:crop.width-mx or None] = True
@@ -259,12 +275,14 @@ def parse_project(payload):
             raise ValueError("実験ファイルの区画番号が不正です。")
         if (row, col) in cards:
             raise ValueError("実験ファイルに重複した区画があります。")
+        # Old projects have blue thresholds and cached coverages: retain
+        # their original method until the operator explicitly changes it.
+        data.setdefault("classification_mode", "blue")
         card = Card(**data)
         if len(card.source_size) != 2:
             raise ValueError("元画像サイズが記録されていません。")
         validate_corners(card.corners, card.source_size)
-        if not math.isfinite(card.threshold) or not -.3 <= card.threshold <= .4:
-            raise ValueError("液滴判定しきい値が不正です。")
+        validate_classification(card)
         if not math.isfinite(card.margin) or not 0 <= card.margin <= 15:
             raise ValueError("縁の除外率が不正です。")
         cards[row, col] = card

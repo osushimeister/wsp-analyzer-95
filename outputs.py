@@ -373,7 +373,13 @@ def export_results(parent, config, cards, coverage, volumes, progress=None):
                     "heatmap_colors":color_settings(config),
                     "interpolation":("Normalized bilinear visualization between valid centers; missing cell footprints stay masked; outside outer centers nearest boundary value is held."
                                      if config.smooth_heatmap else "None; each full cell uses its representative value with no interpolation; missing cells stay masked."),
-                    "image_processing":"EXIF orientation; reviewed 4-corner homography to 1520x520; B-R > threshold, B>=0.8G, saturation>0.12, max(RGB)>0.08; fractional RGB; edge exclusion.",
+                    "image_processing":"EXIF orientation; reviewed 4-corner homography to 1520x520; per-card classification method and thresholds; fractional RGB; edge exclusion.",
+                    "classification_methods":{
+                        "yellow":"Wet if (min(R,G)-B)/max(max(R,G,B),1/255) <= yellow_threshold. Neutral/black/white pixels count as wet inside the reviewed paper area.",
+                        "blue":"Wet if B-R > threshold, B>=0.8G, saturation>0.12, max(RGB)>0.08 (legacy)."},
+                    "card_classification":[{"row_1based":r+1,"column_1based":c+1,
+                        "mode":card.classification_mode,"threshold":card.yellow_threshold if card.classification_mode=="yellow" else card.threshold}
+                        for (r,c),card in sorted(cards.items())],
                     "smoothing_is_mass_conserving":False,
                     "quantitative_source":"Cell CSVs; smoothed heatmaps are visualization only, never integrated to estimate volume.",
                     "references":["https://axel.as-1.co.jp/asone/d/4-5747-01/", "https://www.ars.usda.gov/research/publications/publication/?seqNo115=337949"]}

@@ -1,6 +1,6 @@
 {
   "format": "WSP95",
-  "version": "1.0.3",
+  "version": "1.0.5",
   "config": {
     "rows": 3,
     "cols": 5,
@@ -41,14 +41,16 @@
       ],
       "threshold": 0.02,
       "margin": 2.0,
-      "coverage": 6.003835616438356,
+      "coverage": 6.261506849315069,
       "source_size": [
         1060,
         560
       ],
       "detection": "synthetic_known_corners",
       "confirmed": true,
-      "source_sha256": "eb709fd41b58dcd0d92683272a0a78939130e9f9dd803d097f5f3b67ddb1c808"
+      "source_sha256": "eb709fd41b58dcd0d92683272a0a78939130e9f9dd803d097f5f3b67ddb1c808",
+      "classification_mode": "yellow",
+      "yellow_threshold": 0.15
     },
     {
       "row": 0,
@@ -74,14 +76,16 @@
       ],
       "threshold": 0.02,
       "margin": 2.0,
-      "coverage": 17.273561643835617,
+      "coverage": 17.89178082191781,
       "source_size": [
         1060,
         560
       ],
       "detection": "synthetic_known_corners",
       "confirmed": true,
-      "source_sha256": "76142c70b4d6ba4d955c8ff0772e8c6d572cb5691802c99cae61426ad04f550d"
+      "source_sha256": "76142c70b4d6ba4d955c8ff0772e8c6d572cb5691802c99cae61426ad04f550d",
+      "classification_mode": "yellow",
+      "yellow_threshold": 0.15
     },
     {
       "row": 0,
@@ -107,14 +111,16 @@
       ],
       "threshold": 0.02,
       "margin": 2.0,
-      "coverage": 25.668219178082193,
+      "coverage": 26.46013698630137,
       "source_size": [
         1060,
         560
       ],
       "detection": "synthetic_known_corners",
       "confirmed": true,
-      "source_sha256": "8dc1961d4e5edfb15d278886410c876c412eba5ab9c3e555d1eba0b9b03de3c8"
+      "source_sha256": "8dc1961d4e5edfb15d278886410c876c412eba5ab9c3e555d1eba0b9b03de3c8",
+      "classification_mode": "yellow",
+      "yellow_threshold": 0.15
     },
     {
       "row": 0,
@@ -140,14 +146,16 @@
       ],
       "threshold": 0.02,
       "margin": 2.0,
-      "coverage": 17.666438356164385,
+      "coverage": 18.26,
       "source_size": [
         1060,
         560
       ],
       "detection": "synthetic_known_corners",
       "confirmed": true,
-      "source_sha256": "820515e2fc5d732a1bbbe476ddaf2c32bc8141ba4d142958715a9b166fbeb96a"
+      "source_sha256": "820515e2fc5d732a1bbbe476ddaf2c32bc8141ba4d142958715a9b166fbeb96a",
+      "classification_mode": "yellow",
+      "yellow_threshold": 0.15
     },
     {
       "row": 0,
@@ -173,14 +181,16 @@
       ],
       "threshold": 0.02,
       "margin": 2.0,
-      "coverage": 6.86,
+      "coverage": 7.095342465753425,
       "source_size": [
         1060,
         560
       ],
       "detection": "synthetic_known_corners",
       "confirmed": true,
-      "source_sha256": "05cb47568398080050ae7fde00aca3a1b4a2f17e5223733352699949515d8be2"
+      "source_sha256": "05cb47568398080050ae7fde00aca3a1b4a2f17e5223733352699949515d8be2",
+      "classification_mode": "yellow",
+      "yellow_threshold": 0.15
     },
     {
       "row": 1,
@@ -206,14 +216,16 @@
       ],
       "threshold": 0.02,
       "margin": 2.0,
-      "coverage": 8.230410958904109,
+      "coverage": 8.523698630136986,
       "source_size": [
         1060,
         560
       ],
       "detection": "synthetic_known_corners",
       "confirmed": true,
-      "source_sha256": "dfeb31f6e9722accb48b7cb4cd94437df7552645464c40805b187e940e3a4c43"
+      "source_sha256": "dfeb31f6e9722accb48b7cb4cd94437df7552645464c40805b187e940e3a4c43",
+      "classification_mode": "yellow",
+      "yellow_threshold": 0.15
     },
     {
       "row": 1,
@@ -239,14 +251,16 @@
       ],
       "threshold": 0.02,
       "margin": 2.0,
-      "coverage": 22.107945205479453,
+      "coverage": 22.8486301369863,
       "source_size": [
         1060,
         560
       ],
       "detection": "synthetic_known_corners",
       "confirmed": true,
-      "source_sha256": "fcf4b5b481394d0c2696946e50a2e36455303de2ee1e7be2699263510ef440be"
+      "source_sha256": "fcf4b5b481394d0c2696946e50a2e36455303de2ee1e7be2699263510ef440be",
+      "classification_mode": "yellow",
+      "yellow_threshold": 0.15
     },
     {
       "row": 1,
@@ -272,14 +286,16 @@
       ],
       "threshold": 0.02,
       "margin": 2.0,
-      "coverage": 34.195205479452056,
+      "coverage": 35.23712328767123,
       "source_size": [
         1060,
         560
       ],
       "detection": "synthetic_known_corners",
       "confirmed": true,
-      "source_sha256": "d66107ac14aaf3a4eed4f7ab27c77a9a829d23c82c4e0eded937a24d5b0e9718"
+      "source_sha256": "d66107ac14aaf3a4eed4f7ab27c77a9a829d23c82c4e0eded937a24d5b0e9718",
+      "classification_mode": "yellow",
+      "yellow_threshold": 0.15
     },
     {
       "row": 1,
@@ -305,14 +321,16 @@
       ],
       "threshold": 0.02,
       "margin": 2.0,
-      "coverage": 22.194794520547944,
+      "coverage": 22.92027397260274,
       "source_size": [
         1060,
         560
       ],
       "detection": "synthetic_known_corners",
       "confirmed": true,
-      "source_sha256": "297bbe9effddd8eb94aa90187db2a67b3844fbaa83fb01f289d0515467ea9df2"
+      "source_sha256": "297bbe9effddd8eb94aa90187db2a67b3844fbaa83fb01f289d0515467ea9df2",
+      "classification_mode": "yellow",
+      "yellow_threshold": 0.15
     },
     {
       "row": 1,
@@ -338,14 +356,16 @@
       ],
       "threshold": 0.02,
       "margin": 2.0,
-      "coverage": 8.200958904109589,
+      "coverage": 8.48986301369863,
       "source_size": [
         1060,
         560
       ],
       "detection": "synthetic_known_corners",
       "confirmed": true,
-      "source_sha256": "c99b7a715523b9d7cfae3883c9ccf5ba1fb2c3d5204048bcb3d907914d81ea3f"
+      "source_sha256": "c99b7a715523b9d7cfae3883c9ccf5ba1fb2c3d5204048bcb3d907914d81ea3f",
+      "classification_mode": "yellow",
+      "yellow_threshold": 0.15
     },
     {
       "row": 2,
@@ -371,14 +391,16 @@
       ],
       "threshold": 0.02,
       "margin": 2.0,
-      "coverage": 6.557534246575343,
+      "coverage": 6.804383561643836,
       "source_size": [
         1060,
         560
       ],
       "detection": "synthetic_known_corners",
       "confirmed": true,
-      "source_sha256": "c8795f5479a1fc07749ccab3343c2e8a939e9bc8e39b5ecc8530b6ead3426367"
+      "source_sha256": "c8795f5479a1fc07749ccab3343c2e8a939e9bc8e39b5ecc8530b6ead3426367",
+      "classification_mode": "yellow",
+      "yellow_threshold": 0.15
     },
     {
       "row": 2,
@@ -404,14 +426,16 @@
       ],
       "threshold": 0.02,
       "margin": 2.0,
-      "coverage": 16.873972602739727,
+      "coverage": 17.455753424657534,
       "source_size": [
         1060,
         560
       ],
       "detection": "synthetic_known_corners",
       "confirmed": true,
-      "source_sha256": "dc3f2ec590eb2be43eda9e9be06a9b2cb0c499cd8f2c98b59f3ec538c03a5ca8"
+      "source_sha256": "dc3f2ec590eb2be43eda9e9be06a9b2cb0c499cd8f2c98b59f3ec538c03a5ca8",
+      "classification_mode": "yellow",
+      "yellow_threshold": 0.15
     },
     {
       "row": 2,
@@ -437,14 +461,16 @@
       ],
       "threshold": 0.02,
       "margin": 2.0,
-      "coverage": 26.077260273972602,
+      "coverage": 26.907808219178083,
       "source_size": [
         1060,
         560
       ],
       "detection": "synthetic_known_corners",
       "confirmed": true,
-      "source_sha256": "3c06e12c4df8d4d835eebca2ed9ab298b25d2ee47d659b9daf2a0cee79027d7d"
+      "source_sha256": "3c06e12c4df8d4d835eebca2ed9ab298b25d2ee47d659b9daf2a0cee79027d7d",
+      "classification_mode": "yellow",
+      "yellow_threshold": 0.15
     },
     {
       "row": 2,
@@ -470,14 +496,16 @@
       ],
       "threshold": 0.02,
       "margin": 2.0,
-      "coverage": 17.974657534246575,
+      "coverage": 18.585342465753424,
       "source_size": [
         1060,
         560
       ],
       "detection": "synthetic_known_corners",
       "confirmed": true,
-      "source_sha256": "63669a5e129e3ad41d056308e04675b5172ac06d54499d69b7b2c3c9ca81820c"
+      "source_sha256": "63669a5e129e3ad41d056308e04675b5172ac06d54499d69b7b2c3c9ca81820c",
+      "classification_mode": "yellow",
+      "yellow_threshold": 0.15
     }
   ]
 }

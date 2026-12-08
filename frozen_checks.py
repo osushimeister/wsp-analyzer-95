@@ -19,6 +19,7 @@ def run_checks(report_path):
         from PIL import Image,ImageDraw
         from analysis import Card,Config,analyze_card,coverage_grid,file_hash,volume_grid,parse_project
         from app import Application
+        from dataclasses import replace
         from color_dialog import HeatmapColorDialog
         from text_dialog import FigureTextDialog
         from heatmap_colors import DEFAULT_COLORS,color_settings
@@ -47,6 +48,12 @@ def run_checks(report_path):
         card.coverage,*_ = analyze_card(image,card)
         assert abs(card.coverage-25)<.15,card.coverage
         result["checks"]["known_coverage"] = card.coverage
+        dark = Image.new('RGB',(760,260),(121,107,32))
+        ImageDraw.Draw(dark).rectangle((0,0,189,259),fill=(8,8,8))
+        dark_card = Card('',[[0,0],[759,0],[759,259],[0,259]],margin=0)
+        assert abs(analyze_card(dark,dark_card)[0]-25)<.15
+        assert analyze_card(dark,replace(dark_card,classification_mode='blue'))[0]==0
+        result['checks']['yellow_classification_dark_stains_and_legacy'] = True
         cfg = Config(rows=2,cols=2,liters=2,figure_titles={"coverage_heatmap":"","volume_profiles":"Packaging check"})
         cards = {(0,0):card}
         cov = coverage_grid(cfg,cards)

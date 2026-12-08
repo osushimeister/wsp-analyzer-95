@@ -51,9 +51,9 @@ class ImageTests(unittest.TestCase):
         _,method = detect_paper(Image.new("RGB",(600,300),"white"))
         self.assertEqual(method,"not_found")
 
-    def test_shadow_gray_not_stain(self):
+    def test_legacy_gray_not_stain(self):
         image = Image.new("RGB",(760,260),(45,45,45))
-        pct,*_ = analyze_card(image,Card("",[[0,0],[759,0],[759,259],[0,259]],margin=0))
+        pct,*_ = analyze_card(image,Card("",[[0,0],[759,0],[759,259],[0,259]],margin=0,classification_mode="blue"))
         self.assertEqual(pct,0)
 
     def test_crossed_corners_rejected(self):
