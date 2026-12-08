@@ -20,7 +20,7 @@ def run_checks(report_path):
         from analysis import Card,Config,analyze_card,coverage_grid,file_hash,volume_grid,parse_project
         from app import Application,CardEditor
         from dataclasses import replace
-        from color_dialog import HeatmapColorDialog
+        from color_dialog import HeatmapColorDialog,CoverageRangeDialog
         from text_dialog import FigureTextDialog
         from heatmap_colors import DEFAULT_COLORS,color_settings
         from matplotlib.colors import to_hex
@@ -113,6 +113,22 @@ def run_checks(report_path):
             finally:
                 fig.clear()
         result["checks"]["both_heatmap_modes"] = True
+        app.apply_coverage_range({'coverage_vmin':5.,'coverage_vmax':20.})
+        assert app.figure.axes[0].images[0].get_clim()==(5.,20.)
+        range_dialog = CoverageRangeDialog(root,cfg)
+        range_dialog.reset_button.invoke()
+        range_dialog.apply()
+        assert range_dialog.result=={'coverage_vmin':0.,'coverage_vmax':100.}
+        range_dialog.frame.destroy()
+        project_file = report_path.parent/'saved-project.wsp95.json'
+        app.project_path = project_file
+        assert app.save_project()
+        app.apply_coverage_range({'coverage_vmin':3.,'coverage_vmax':18.})
+        assert app.save_project() and app.project_path==project_file
+        saved_cfg,_ = parse_project(json.loads(project_file.read_text(encoding='utf-8')))
+        assert (saved_cfg.coverage_vmin,saved_cfg.coverage_vmax)==(3.,18.)
+        app.apply_coverage_range({'coverage_vmin':0.,'coverage_vmax':100.})
+        result['checks']['project_overwrite_and_coverage_display_limits'] = True
         app.apply_heatmap_colors(dict(DEFAULT_COLORS,heatmap_colormap="viridis"))
         assert app.figure.axes[0].images[0].cmap.name=="viridis"
         custom_colors = dict(DEFAULT_COLORS,heatmap_color_mode="endpoints",heatmap_color_min="#0000ff",heatmap_color_max="#ff0000")

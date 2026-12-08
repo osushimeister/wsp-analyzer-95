@@ -2,6 +2,8 @@
 # Copyright (C) 2026 osushimeister
 """Shared palette settings for previews, saved plots, and experiment files."""
 import re
+import math
+from numbers import Real
 import matplotlib
 from matplotlib.colors import LinearSegmentedColormap
 
@@ -11,6 +13,15 @@ DEFAULT_COLORS = {
     "heatmap_color_min":"#00224e",
     "heatmap_color_max":"#fee838",
 }
+
+
+def coverage_limits(config):
+    lower,upper = config.coverage_vmin,config.coverage_vmax
+    if any(isinstance(v,bool) or not isinstance(v,Real) or not math.isfinite(v) for v in (lower,upper)):
+        raise ValueError("被覆率の表示下限・上限は有限の数値で指定してください。")
+    if not lower<upper or not math.isfinite(upper-lower):
+        raise ValueError("被覆率の表示下限は上限より小さくしてください。")
+    return float(lower),float(upper)
 
 
 def color_settings(config):

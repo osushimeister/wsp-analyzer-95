@@ -10,7 +10,7 @@ from PIL import Image, ImageOps, ImageDraw
 from scipy import ndimage
 from scipy.spatial import ConvexHull, QhullError
 
-VERSION = "1.0.7"
+VERSION = "1.0.8"
 ASSUMPTION = (
     "被覆率に比例して総散布量を有効区画に配分した推定値。"
     "全散布量が有効区画内に到達し、被覆率と付着量が比例すると仮定する。"
@@ -33,10 +33,13 @@ class Config:
     heatmap_color_min: str = "#00224e"
     heatmap_color_max: str = "#fee838"
     figure_text: dict = field(default_factory=dict)
+    coverage_vmin: float = 0.0
+    coverage_vmax: float = 100.0
 
     def validate(self):
-        from heatmap_colors import validate_colors
+        from heatmap_colors import validate_colors,coverage_limits
         validate_colors(self)
+        coverage_limits(self)
         from figure_text import validate_figure_text
         validate_figure_text(self.figure_text)
         if type(self.smooth_heatmap) is not bool:

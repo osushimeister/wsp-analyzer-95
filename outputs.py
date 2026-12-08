@@ -22,7 +22,7 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.patches import Patch
 from matplotlib.ticker import MaxNLocator,ScalarFormatter
 from PIL import Image
-from heatmap_colors import color_settings,heatmap_colormap
+from heatmap_colors import color_settings,heatmap_colormap,coverage_limits
 from figure_text import apply_label,apply_ticks,cell_value,label_text
 
 from analysis import (VERSION, ASSUMPTION, analyze_card, checked_image,
@@ -179,12 +179,17 @@ def heatmap(config, grid, kind="coverage", smooth=None, numbers=True):
     missing_color = "#e6e6e6"
     cmap.set_bad(missing_color)
     maximum = 100 if coverage else (float(np.nanmax(data)) if np.isfinite(data).any() else 1)
+    lower,upper = coverage_limits(config) if coverage else (0,max(maximum,1e-12))
     extent = [-config.dx/2, (config.cols-.5)*config.dx,
               (config.rows-.5)*config.dy, -config.dy/2]
-    image = ax.imshow(np.ma.masked_invalid(show), cmap=cmap, vmin=0,
-                      vmax=max(maximum, 1e-12), extent=extent, origin="upper",
+    image = ax.imshow(np.ma.masked_invalid(show), cmap=cmap, vmin=lower,
+                      vmax=upper, extent=extent, origin="upper",
                       interpolation="nearest", aspect="equal")
-    cb = fig.colorbar(image,ax=ax,shrink=.86,pad=.035,fraction=.045,aspect=25)
+    finite = data[np.isfinite(data)]
+    under = bool(finite.size and finite.min()<lower)
+    over = bool(finite.size and finite.max()>upper)
+    extend = "both" if under and over else "min" if under else "max" if over else "neither"
+    cb = fig.colorbar(image,ax=ax,shrink=.86,pad=.035,fraction=.045,aspect=25,extend=extend)
     cb.set_label(label_text(config,kind,'heatmap','colorbar_label'),labelpad=7)
     apply_label(cb.ax.yaxis.label,config,kind,'heatmap','colorbar_label')
     cb.locator = MaxNLocator(nbins=5,min_n_ticks=3)
@@ -195,7 +200,7 @@ def heatmap(config, grid, kind="coverage", smooth=None, numbers=True):
     missing_label = label_text(config,kind,'heatmap','missing_legend')
     if not np.isfinite(data).all() and missing_label:
         legend = cb.ax.legend(handles=[Patch(facecolor=missing_color,edgecolor="0.45",linewidth=.5,label=missing_label)],
-                     loc="upper center",bbox_to_anchor=(.5,-.035),frameon=False,
+                     loc="upper center",bbox_to_anchor=(.5,-.105 if under else -.035),frameon=False,
                      handlelength=1,handletextpad=.4,borderaxespad=0)
         for artist in legend.get_texts():
             apply_label(artist,config,kind,'heatmap','missing_legend')
@@ -377,6 +382,7 @@ def export_results(parent, config, cards, coverage, volumes, progress=None):
                     "coordinates":"Top-left paper center is (0,0); X right, Y down; rows and columns in CSV are 1-based.",
                     "heatmap_rendering":"interpolated" if config.smooth_heatmap else "cell_values",
                     "heatmap_colors":color_settings(config),
+                    "coverage_heatmap_limits_percent":{"min":config.coverage_vmin,"max":config.coverage_vmax},
                     "interpolation":("Normalized bilinear visualization between valid centers; missing cell footprints stay masked; outside outer centers nearest boundary value is held."
                                      if config.smooth_heatmap else "None; each full cell uses its representative value with no interpolation; missing cells stay masked."),
                     "image_processing":"EXIF orientation; reviewed 4-corner homography to 1520x520; per-card classification method and thresholds; fractional RGB; edge exclusion.",

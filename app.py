@@ -10,12 +10,13 @@ from pathlib import Path
 import queue
 import sys
 import threading
+import tempfile
 import traceback
 import tkinter as tk
 from tkinter import filedialog
 from classic_dialogs import messagebox
 from app_paths import demo_project,log_path,resource_dir
-from color_dialog import HeatmapColorDialog
+from color_dialog import HeatmapColorDialog,CoverageRangeDialog
 from text_dialog import FigureTextDialog
 from heatmap_colors import DEFAULT_COLORS,color_settings,heatmap_colormap,palette_name
 from window_style import apply_classic_frame
@@ -479,7 +480,8 @@ class Application:
         self.content.pack(side="left",fill="both",expand=True,padx=(10,0))
         root.bind("<Control-n>",lambda e:self.new())
         root.bind("<Control-o>",lambda e:self.open_project())
-        root.bind("<Control-s>",lambda e:self.save_project())
+        root.bind("<Control-s>",lambda e:(self.save_project(),"break")[1])
+        root.bind("<Control-Shift-S>",lambda e:(self.save_project_as(),"break")[1])
         root.bind("<F1>",lambda e:self.help())
         root.protocol("WM_DELETE_WINDOW",self.close)
         root.report_callback_exception = self.callback_error
@@ -525,7 +527,8 @@ class Application:
         bar.pack(fill="x",pady=(2,0))
         for title,items in [
             ("ファイル(F)",[("新規実験",self.new,"Ctrl+N"),("実験を開く…",self.open_project,"Ctrl+O"),
-                           ("実験を保存…",self.save_project,"Ctrl+S"),("図を保存…",self.save_figure,""),
+                           ("実験を保存",self.save_project,"Ctrl+S"),
+                           ("名前を付けて実験を保存…",self.save_project_as,"Ctrl+Shift+S"),("図を保存…",self.save_figure,""),
                            ("データをすべて保存…",self.save_results,""),
                            (None,None,None),("終了",self.close,"Alt+F4")]),
             ("表示(V)",[("実験条件",self.show_setup,""),("画像の配置",self.navigate_grid,""),("解析結果",self.navigate_results,"")]),
@@ -648,6 +651,7 @@ class Application:
                      dx=float(v["dx"].get()),liters=float(v["liters"].get()),name=v["name"].get().strip() or "散布実験",
                      figure_titles=dict(self.config.figure_titles),smooth_heatmap=self.config.smooth_heatmap,
                      figure_text=dict(self.config.figure_text),
+                     coverage_vmin=self.config.coverage_vmin,coverage_vmax=self.config.coverage_vmax,
                      **color_settings(self.config))
         cfg.validate()
         return cfg
@@ -965,7 +969,15 @@ class Application:
         self.palette_settings_button = button(palette_controls,"配色設定…",self.edit_heatmap_colors,
             font=SMALL,padx=8,pady=1)
         self.palette_settings_button.pack(side="right",padx=6)
+        self.coverage_range_controls = tk.Frame(self.content,bg=BG)
+        self.coverage_range_controls.pack(fill="x",pady=(0,7))
+        self.coverage_range_description = tk.StringVar(self.root)
+        label(self.coverage_range_controls,textvariable=self.coverage_range_description,font=SMALL).pack(side="left")
+        self.coverage_range_button = button(self.coverage_range_controls,"被覆率の表示範囲…",self.edit_coverage_range,
+                                            font=SMALL,padx=8,pady=1)
+        self.coverage_range_button.pack(side="right")
         title_controls = tk.Frame(self.content,bg=BG)
+        self.figure_title_controls = title_controls
         title_controls.pack(fill="x",pady=(0,7))
         label(title_controls,"図のタイトル\n（空欄で非表示）",font=SMALL,justify="left").grid(row=0,column=0,sticky="w",padx=(0,8))
         self.figure_title_text = tk.Text(title_controls,height=2,width=30,wrap="word",font=FONT,
@@ -1016,6 +1028,13 @@ class Application:
         for child in self.result_frame.winfo_children():
             child.destroy()
         mode,view = self.metric.get(),self.view.get()
+        if mode=='coverage' and view=='heatmap':
+            self.coverage_range_controls.pack(fill="x",pady=(0,7),before=self.figure_title_controls)
+            self.coverage_range_button.configure(state='normal')
+        else:
+            self.coverage_range_controls.pack_forget()
+            self.coverage_range_button.configure(state='disabled')
+        self.coverage_range_description.set(f"被覆率の表示範囲:  {self.config.coverage_vmin:g} ～ {self.config.coverage_vmax:g} %")
         if self.config.smooth_heatmap != self.smooth.get():
             self.config.smooth_heatmap = self.smooth.get()
             self.changed = True
@@ -1068,6 +1087,22 @@ class Application:
             setattr(self.config,key,value)
         self.changed |= changed
         self.render_result()
+
+    def apply_coverage_range(self,settings):
+        candidate = replace(self.config,**settings)
+        candidate.validate()
+        changed = (candidate.coverage_vmin,candidate.coverage_vmax)!=(self.config.coverage_vmin,self.config.coverage_vmax)
+        self.config.coverage_vmin,self.config.coverage_vmax = candidate.coverage_vmin,candidate.coverage_vmax
+        self.changed |= changed
+        self.render_result()
+
+    def edit_coverage_range(self):
+        if self.busy or self.page!=2 or self.metric.get()!='coverage' or self.view.get()!='heatmap':
+            return
+        dialog = CoverageRangeDialog(self.root,self.config)
+        settings = dialog.show(focus=dialog.entries[0])
+        if settings is not None:
+            self.apply_coverage_range(settings)
 
     def edit_figure_text(self):
         if self.busy or self.page!=2 or self.view.get()=='table':
@@ -1136,8 +1171,9 @@ class Application:
 
     def choose_save_path(self, title, initialfile, filetypes, project=False):
         selected = tk.StringVar(self.root,value=filetypes[0][0])
+        options = {'initialdir':str(self.project_path.parent)} if project and self.project_path else {}
         raw = filedialog.asksaveasfilename(parent=self.root,title=title,initialfile=initialfile,
-                                          defaultextension="",filetypes=filetypes,typevariable=selected)
+                                          defaultextension="",filetypes=filetypes,typevariable=selected,**options)
         if not raw:
             return None
         try:
@@ -1201,11 +1237,15 @@ class Application:
             messagebox.showinfo("データをすべて保存しました",f"{saved.name}\n\n保存先: {saved.parent}",parent=self.root)
         self.begin_work("すべてのデータを保存しています…",work,done)
 
-    def save_project(self):
+    def save_project_as(self):
+        return self.save_project(save_as=True)
+
+    def save_project(self,save_as=False):
         if self.busy:
             return False
         if self.page==2 and self.commit_figure_title():
             self.render_result()
+        cfg = self.config
         if self.page==0:
             try:
                 cfg = self.read_config()
@@ -1215,27 +1255,37 @@ class Application:
             if any(r>=cfg.rows or c>=cfg.cols for r,c in self.cards):
                 messagebox.showinfo("配置の確定が必要です","「確定して画像入力へ」で配置の変更を確定してください。",parent=self.root)
                 return False
+        path = self.project_path if self.project_path and not save_as else self.choose_save_path(
+            "実験に名前を付けて保存",self.project_path.name if self.project_path else "experiment",
+            [("WSP95 実験ファイル","*.wsp95.json"),("JSON","*.json")],project=True)
+        if path is None:
+            return False
+        temp = None
+        try:
+            dest = Path(path).resolve()
+            payload = project_payload(cfg,self.cards)
+            with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',prefix='.wsp95-',suffix='.tmp',
+                                             dir=dest.parent,delete=False) as stream:
+                temp = Path(stream.name)
+                json.dump(payload,stream,ensure_ascii=False,indent=2,allow_nan=False)
+            temp.replace(dest)
             if cfg!=self.config:
                 self.config = cfg
                 self.invalidate()
-        path = self.choose_save_path("実験に名前を付けて保存",self.project_path.name if self.project_path else "experiment",
-                                     [("WSP95 実験ファイル","*.wsp95.json"),("JSON","*.json")],project=True)
-        if path is None:
-            return False
-        try:
-            dest = Path(path)
-            payload = project_payload(self.config,self.cards)
-            temp = dest.with_name(dest.name+".tmp")
-            temp.write_text(json.dumps(payload,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
-            temp.replace(dest)
             self.project_path = dest
             self.changed = False
             self.update_sidebar()
             self.status.set(f"実験を保存しました: {dest}")
             return True
-        except (OSError,ValueError) as exc:
+        except (OSError,ValueError,TypeError) as exc:
             messagebox.showerror("保存できませんでした",str(exc),parent=self.root)
             return False
+        finally:
+            if temp is not None:
+                try:
+                    temp.unlink(missing_ok=True)
+                except OSError:
+                    pass
 
     def may_discard(self):
         if self.busy:
@@ -1280,7 +1330,7 @@ class Application:
             for card in cards.values():
                 source = Path(card.path)
                 card.path = str((base/source).resolve() if not source.is_absolute() else source)
-            self.config,self.cards,self.project_path = cfg,cards,Path(path)
+            self.config,self.cards,self.project_path = cfg,cards,Path(path).resolve()
             self.changed = False
             self.invalidate()
             self.show_grid()

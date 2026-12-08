@@ -14,6 +14,66 @@ BG = "#c0c0c0"
 FONT = ("MS UI Gothic",10)
 
 
+class CoverageRangeDialog(Modal):
+    def __init__(self,parent,config):
+        super().__init__(parent,"被覆率ヒートマップの表示範囲",width=490)
+        self.config = config
+        self.variables = {key:tk.StringVar(self.owner,value=str(getattr(config,key)))
+                          for key in ('coverage_vmin','coverage_vmax')}
+        tk.Label(self.body,text="被覆率のカラーバーの下限・上限を指定します。",bg=BG,font=FONT).pack(anchor="w")
+        form = tk.Frame(self.body,bg=BG)
+        form.pack(fill="x",pady=10)
+        self.entries = []
+        for row,(key,title) in enumerate((('coverage_vmin','下限 (%)'),('coverage_vmax','上限 (%)'))):
+            tk.Label(form,text=title,bg=BG,font=FONT).grid(row=row,column=0,sticky="w",padx=(0,12),pady=4)
+            field = tk.Entry(form,textvariable=self.variables[key],font=FONT,width=18,bg="white",relief="sunken",bd=2)
+            field.grid(row=row,column=1,sticky="w")
+            field.bind('<Return>',lambda e:(self.apply(),'break')[1])
+            self.entries.append(field)
+        tk.Label(self.body,text="範囲外の値は端の色で表示します。数値データは変わりません。",bg=BG,font=FONT,wraplength=430,justify="left").pack(anchor="w")
+        self.validation = tk.StringVar(self.owner)
+        tk.Label(self.body,textvariable=self.validation,bg=BG,fg="#800000",font=FONT,wraplength=430,justify="left").pack(fill="x",pady=8)
+        actions = tk.Frame(self.body,bg=BG)
+        actions.pack(fill="x")
+        self.reset_button = tk.Button(actions,text="0～100%に戻す",command=self.reset,bg=BG,font=FONT,bd=2,padx=8,pady=3)
+        self.reset_button.pack(side="left")
+        tk.Button(actions,text="キャンセル",command=self.cancel,bg=BG,font=FONT,bd=2,padx=10,pady=3).pack(side="right")
+        self.apply_button = tk.Button(actions,text="適用",command=self.apply,bg=BG,font=FONT,bd=2,padx=16,pady=3,default="active")
+        self.apply_button.pack(side="right",padx=6)
+        for variable in self.variables.values():
+            variable.trace_add('write',lambda *_:self.refresh())
+        self.refresh()
+
+    def draft(self):
+        try:
+            settings = {key:float(variable.get().strip()) for key,variable in self.variables.items()}
+        except ValueError as exc:
+            raise ValueError("被覆率の表示下限・上限を数値で入力してください。") from exc
+        candidate = replace(self.config,**settings)
+        candidate.validate()
+        return settings
+
+    def refresh(self):
+        try:
+            self.draft()
+        except ValueError as exc:
+            self.validation.set(str(exc));self.apply_button.configure(state='disabled')
+            return
+        self.validation.set('');self.apply_button.configure(state='normal')
+
+    def reset(self):
+        self.variables['coverage_vmin'].set('0')
+        self.variables['coverage_vmax'].set('100')
+
+    def apply(self):
+        try:
+            settings = self.draft()
+        except ValueError as exc:
+            self.validation.set(str(exc))
+            return
+        self.finish(settings)
+
+
 class HeatmapColorDialog(Modal):
     def __init__(self,parent,config):
         super().__init__(parent,"ヒートマップの配色",width=610)

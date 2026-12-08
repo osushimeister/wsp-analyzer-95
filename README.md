@@ -6,16 +6,16 @@ An offline Windows desktop tool for water-sensitive paper coverage and normalize
 
 ## ダウンロード
 
-Windows版 v1.0.7 は、用途に応じて次の2種類から選べます。
+Windows版 v1.0.8 は、用途に応じて次の2種類から選べます。
 
 | 配布形式 | 内容・用途 | ダウンロード |
 | --- | --- | --- |
-| インストーラ単体（通常はこちら） | インストール・既存版の更新に必要なセットアップだけ。ZIPのダウンロードや展開は不要です。約73 MB。 | [WSPAnalyzer95-Setup-1.0.7.exe](https://github.com/osushimeister/wsp-analyzer-95/releases/download/v1.0.7/WSPAnalyzer95-Setup-1.0.7.exe) |
-| フルコンポーネント版 | インストーラ、直接起動できるアプリ本体、対応するソースコード、説明書、ライセンス文書をまとめたZIP。 | [WSPAnalyzer95-1.0.7-Windows-x64.zip](https://github.com/osushimeister/wsp-analyzer-95/releases/download/v1.0.7/WSPAnalyzer95-1.0.7-Windows-x64.zip) |
+| インストーラ単体（通常はこちら） | インストール・既存版の更新に必要なセットアップだけ。ZIPのダウンロードや展開は不要です。約73 MB。 | [WSPAnalyzer95-Setup-1.0.8.exe](https://github.com/osushimeister/wsp-analyzer-95/releases/download/v1.0.8/WSPAnalyzer95-Setup-1.0.8.exe) |
+| フルコンポーネント版 | インストーラ、直接起動できるアプリ本体、対応するソースコード、説明書、ライセンス文書をまとめたZIP。 | [WSPAnalyzer95-1.0.8-Windows-x64.zip](https://github.com/osushimeister/wsp-analyzer-95/releases/download/v1.0.8/WSPAnalyzer95-1.0.8-Windows-x64.zip) |
 
 どちらもPythonの追加インストールは不要です。インストーラ単体はダウンロードしたEXEを実行してください。フルコンポーネント版はZIPを展開し、セットアップを実行するか、`WSPAnalyzer95.exe` を直接起動します。両方とも同じバージョンのアプリです。
 
-[リリースページ](https://github.com/osushimeister/wsp-analyzer-95/releases/latest)には各ファイルとSHA-256を掲載しています。対応する[ソースコード（v1.0.7）](https://github.com/osushimeister/wsp-analyzer-95/archive/refs/tags/v1.0.7.zip)は単独でも取得できます。
+[リリースページ](https://github.com/osushimeister/wsp-analyzer-95/releases/latest)には各ファイルとSHA-256を掲載しています。対応する[ソースコード（v1.0.8）](https://github.com/osushimeister/wsp-analyzer-95/archive/refs/tags/v1.0.8.zip)は単独でも取得できます。
 
 ## 主な機能
 
@@ -76,12 +76,12 @@ py -m venv .venv
    新規画像は「濃淡補正」で判定します。水色の光沢・手動除外範囲は分母と分子から外します。旧実験は「全画像を濃淡補正に変更…」でまとめて切り替え、各画像を確認できます。
 3. 「確定して解析する」で結果を表示します。未登録の区画は `no data` として扱います。
 4. 被覆率／推定散布量と、ヒートマップ／方向別グラフ／数値表を切り替えます。
-5. 「配色設定…」「図中文字…」で、表示中の図の配色や文字を編集できます。数式は `$x_i$` や `$\frac{A_d}{A}$` の形式で入力します。日本語は `$` の外に入力できます。
+5. 「配色設定…」「図中文字…」で、表示中の図の配色や文字を編集できます。 被覆率ヒートマップの「被覆率の表示範囲…」で表示下限・上限を指定できます。数式は `$x_i$` や `$\frac{A_d}{A}$` の形式で入力します。日本語は `$` の外に入力できます。
 6. 「図を保存」は表示中の図を、「データをすべて保存」は両方の分布・CSV・元画像・再編集用ファイルをまとめて保存します。ヒートマップには選択中の表示方式が反映されます。
 
 図のタイトルや文字は空欄にできます。配色・文字・補間の設定は実験ファイルに保存されます。数値書式は `{value:.2f}` のように指定します。数値書式内で数式の波括弧を使う場合は `{{`・`}}` と記述します。
 
-「実験を保存」で作業を保存し、「開く」で再開できます。元画像を別の場所へ移す場合は参照先に注意してください。解析一式のZIPには元画像も含まれます。ZIPを展開し、その中の `experiment.wsp95.json` を開くと再解析できます。
+Ctrl+S（「実験を保存」）は初回に保存先を選び、保存済みの実験では同じファイルへ上書き保存します。「名前を付けて実験を保存…」（Ctrl+Shift+S）で別名保存、「開く」で再開できます。元画像を別の場所へ移す場合は参照先に注意してください。解析一式のZIPには元画像も含まれます。ZIPを展開し、その中の `experiment.wsp95.json` を開くと再解析できます。
 
 ## デモ
 チュートリアル用にデモ実験データを同封しています。
