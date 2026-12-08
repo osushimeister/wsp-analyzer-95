@@ -29,7 +29,7 @@ class SaveTests(unittest.TestCase):
                 with patch.object(app,'choose_save_path',return_value=path) as picker:
                     root.event_generate('<Control-s>');root.update()
                     picker.assert_called_once()
-                self.assertEqual(app.project_path,path)
+                self.assertEqual(app.project_path,path.resolve())
                 self.assertTrue(path.is_file())
                 app.show_grid();app.config.name='saved update';app.changed=True
                 with patch.object(app,'choose_save_path',side_effect=AssertionError('Overwrite must not ask for a filename')):
@@ -39,12 +39,12 @@ class SaveTests(unittest.TestCase):
                 app.changed=True
                 with patch.object(app,'choose_save_path',return_value=None):
                     self.assertFalse(app.save_project_as())
-                self.assertEqual(app.project_path,path)
+                self.assertEqual(app.project_path,path.resolve())
                 self.assertTrue(app.changed)
                 second=Path(folder)/'second.json'
                 with patch.object(app,'choose_save_path',return_value=second):
                     root.event_generate('<Control-Shift-S>');root.update()
-                self.assertEqual(app.project_path,second)
+                self.assertEqual(app.project_path,second.resolve())
                 self.assertTrue(path.is_file() and second.is_file())
             finally:
                 root.destroy()
@@ -62,7 +62,7 @@ class SaveTests(unittest.TestCase):
                     self.assertFalse(app.save_project())
                 self.assertEqual(path.read_bytes(),original)
                 self.assertTrue(app.changed)
-                self.assertEqual(app.project_path,path)
+                self.assertEqual(app.project_path,path.resolve())
                 self.assertEqual(list(Path(folder).glob('.wsp95-*.tmp')),[])
                 self.assertTrue(app.save_project())
                 self.assertEqual(json.loads(path.read_text(encoding='utf-8'))['config']['name'],'edited')

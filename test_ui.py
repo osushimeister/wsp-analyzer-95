@@ -88,7 +88,7 @@ class WidgetTests(unittest.TestCase):
                 self.assertEqual(cards,{})
                 with patch("app.filedialog.asksaveasfilename",return_value=""):
                     self.assertFalse(app.save_project_as())
-                self.assertEqual(app.project_path,saved)
+                self.assertEqual(app.project_path,saved.resolve())
         finally:
             root.destroy()
 
