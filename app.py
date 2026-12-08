@@ -26,7 +26,7 @@ from PIL import Image, ImageTk
 
 from analysis import (VERSION, Config, Card, analyze_card, checked_image,
                       coverage_grid, detect_paper, file_hash, load_image,
-                      parse_project, project_payload, volume_grid)
+                      parse_project, project_payload, volume_grid, inner_area)
 from outputs import (DATA_TYPES, FIGURE_TYPES, export_file, figure_image, figure_title,
                      heatmap, profiles, resolve_save_path, safe_basename)
 
@@ -90,7 +90,13 @@ class CardEditor(tk.Toplevel):
         apply_classic_frame(self)
         self.threshold = tk.DoubleVar(self,value=previous.threshold if previous else .02)
         self.yellow_threshold = tk.DoubleVar(self,value=previous.yellow_threshold if previous else .15)
-        self.classification_mode = tk.StringVar(self,value=previous.classification_mode if previous else "yellow")
+        self.local_threshold = tk.DoubleVar(self,value=previous.local_threshold if previous else .65)
+        self.classification_mode = tk.StringVar(self,value=previous.classification_mode if previous else "local_yellow")
+        self.last_classification_mode = self.classification_mode.get()
+        self.exclude_glare = tk.BooleanVar(self,value=previous.exclude_glare if previous else True)
+        self.exclusion_regions = [r[:] for r in previous.exclusion_regions] if previous else []
+        self.exclusion_mode = False
+        self.exclusion_anchor = self.exclusion_drag = None
         self.margin = tk.DoubleVar(self,value=previous.margin if previous else 2)
         self.confirmed = tk.BooleanVar(self,value=False)
         self.pending = None
@@ -107,7 +113,7 @@ class CardEditor(tk.Toplevel):
         self.source_canvas.bind("<Configure>",lambda e:self.draw_source())
         self.source_canvas.bind("<Button-1>",self.begin_drag)
         self.source_canvas.bind("<B1-Motion>",self.drag_corner)
-        self.source_canvas.bind("<ButtonRelease-1>",lambda e:self.schedule_preview())
+        self.source_canvas.bind("<ButtonRelease-1>",self.finish_drag)
         controls = tk.Frame(self,bg=BG)
         controls.pack(fill="x",padx=12,pady=6)
         button(controls,"自動検出をやり直す",self.redetect).pack(side="left")
@@ -117,7 +123,7 @@ class CardEditor(tk.Toplevel):
         method = tk.Frame(self,bg=BG)
         method.pack(fill="x",padx=12)
         label(method,"判定方式").pack(side="left",padx=(0,8))
-        for text,value in [("黄色基準（推奨）","yellow"),("青色基準（従来）","blue")]:
+        for text,value in [("濃淡補正（推奨）","local_yellow"),("黄色基準（1.0.5）","yellow"),("青色基準（従来）","blue")]:
             tk.Radiobutton(method,text=text,variable=self.classification_mode,value=value,
                            bg=BG,font=FONT,activebackground=BG).pack(side="left",padx=4)
         self.classification_hint = label(self,"",font=SMALL,anchor="w")
@@ -134,10 +140,16 @@ class CardEditor(tk.Toplevel):
         tk.Spinbox(settings,textvariable=self.margin,from_=0,to=15,increment=.5,width=5,
                    font=FONT,bg="white",command=self.schedule_preview).pack(side="left")
         button(settings,"判定を更新",self.preview).pack(side="right")
+        exclusions = tk.Frame(self,bg=BG)
+        exclusions.pack(fill="x",padx=12,pady=(3,0))
+        tk.Checkbutton(exclusions,text="強い光沢を自動で除外",variable=self.exclude_glare,
+                       bg=BG,font=FONT,activebackground=BG).pack(side="left")
+        button(exclusions,"除外範囲を指定",self.start_exclusion).pack(side="left",padx=8)
+        button(exclusions,"手動除外を解除",self.clear_exclusions).pack(side="left")
         pair = tk.Frame(self,bg=BG)
         pair.pack(fill="x",padx=12,pady=(4,0))
         self.previews = []
-        for text in ["台形補正後 / 76 × 26 mm","液滴判定 / ピンク = 被覆部分、暗部 = 除外した縁"]:
+        for text in ["台形補正後 / 76 × 26 mm","判定 / ピンク = 被覆、水色 = 除外、暗部 = 縁"]:
             frame = tk.Frame(pair,bg=BG)
             frame.pack(side="left",fill="x",expand=True,padx=3)
             label(frame,text,font=SMALL,anchor="w").pack(fill="x")
@@ -157,6 +169,8 @@ class CardEditor(tk.Toplevel):
         self.point_mode = None
         self.threshold.trace_add("write",lambda *args:self.schedule_preview())
         self.yellow_threshold.trace_add("write",lambda *args:self.schedule_preview())
+        self.local_threshold.trace_add("write",lambda *args:self.schedule_preview())
+        self.exclude_glare.trace_add("write",lambda *args:self.schedule_preview())
         self.classification_mode.trace_add("write",lambda *args:self.update_classification_controls())
         self.margin.trace_add("write",lambda *args:self.schedule_preview())
         self.update_classification_controls()
@@ -177,6 +191,13 @@ class CardEditor(tk.Toplevel):
         self.source_photo = ImageTk.PhotoImage(self.image.resize((w,h),Image.Resampling.LANCZOS),master=self)
         self.source_canvas.delete("all")
         self.source_canvas.create_image(cw/2,ch/2,image=self.source_photo)
+        regions = [[r[0]*(self.image.width-1),r[1]*(self.image.height-1),
+                    r[2]*(self.image.width-1),r[3]*(self.image.height-1)] for r in self.exclusion_regions]
+        if self.exclusion_anchor is not None and self.exclusion_drag is not None:
+            regions.append(self.exclusion_anchor+self.exclusion_drag)
+        for x0,y0,x1,y1 in regions:
+            self.source_canvas.create_rectangle(x0*self.ratio+self.offset[0],y0*self.ratio+self.offset[1],
+                x1*self.ratio+self.offset[0],y1*self.ratio+self.offset[1],outline="#00d2ff",fill="#00d2ff",stipple="gray25",width=2)
         pts = [(x*self.ratio+self.offset[0],y*self.ratio+self.offset[1]) for x,y in self.corners]
         if len(pts)>1:
             self.source_canvas.create_line(*[v for p in pts+[pts[0]] for v in p],fill="#00ff00",width=2)
@@ -189,6 +210,10 @@ class CardEditor(tk.Toplevel):
                 float(np.clip((e.y-self.offset[1])/self.ratio,0,self.image.height-1))]
 
     def begin_drag(self,e):
+        if self.exclusion_mode:
+            self.exclusion_anchor = self.image_point(e)
+            self.exclusion_drag = self.exclusion_anchor[:]
+            return
         if self.point_mode is not None:
             self.corners.append(self.image_point(e))
             if len(self.corners)==4:
@@ -202,6 +227,10 @@ class CardEditor(tk.Toplevel):
         self.drag_index = int(np.argmin(distances)) if min(distances)<28 else None
 
     def drag_corner(self,e):
+        if self.exclusion_mode and self.exclusion_anchor is not None:
+            self.exclusion_drag = self.image_point(e)
+            self.draw_source()
+            return
         if self.drag_index is not None:
             self.corners[self.drag_index] = self.image_point(e)
             self.detection = "manual_adjusted"
@@ -209,11 +238,42 @@ class CardEditor(tk.Toplevel):
             self.draw_source()
 
     def start_points(self):
+        self.exclusion_mode = False
+        self.exclusion_anchor = self.exclusion_drag = None
         self.corners = []
         self.point_mode = True
         self.confirmed.set(False)
         self.result_text.set("紙の長辺の端から、外周に沿って4点クリックしてください（1→2が長辺）。")
         self.draw_source()
+
+    def start_exclusion(self):
+        if len(self.corners)!=4:
+            self.result_text.set("先に紙の四隅を指定してください。")
+            return
+        self.exclusion_mode = True
+        self.drag_index = None
+        self.result_text.set("上の元画像をドラッグし、光沢などの除外範囲を長方形で囲んでください。")
+
+    def finish_drag(self,e):
+        if self.exclusion_mode and self.exclusion_anchor is not None:
+            end = self.image_point(e)
+            x0,x1 = sorted([self.exclusion_anchor[0],end[0]])
+            y0,y1 = sorted([self.exclusion_anchor[1],end[1]])
+            if x1-x0>=2 and y1-y0>=2:
+                self.exclusion_regions.append([x0/(self.image.width-1),y0/(self.image.height-1),
+                                               x1/(self.image.width-1),y1/(self.image.height-1)])
+            self.exclusion_mode = False
+            self.exclusion_anchor = self.exclusion_drag = None
+            self.draw_source()
+        self.drag_index = None
+        self.schedule_preview()
+
+    def clear_exclusions(self):
+        self.exclusion_regions = []
+        self.exclusion_mode = False
+        self.exclusion_anchor = self.exclusion_drag = None
+        self.draw_source()
+        self.schedule_preview()
 
     def redetect(self):
         self.corners,self.detection = detect_paper(self.image)
@@ -232,7 +292,14 @@ class CardEditor(tk.Toplevel):
         self.preview()
 
     def update_classification_controls(self):
-        if self.classification_mode.get() == "yellow":
+        mode = self.classification_mode.get()
+        if mode == "local_yellow":
+            if self.last_classification_mode != mode:
+                self.exclude_glare.set(True)
+            self.threshold_scale.configure(variable=self.local_threshold,from_=0,to=1)
+            self.threshold_label.configure(text="濃淡補正のしきい値")
+            self.classification_hint.configure(text="周囲の黄色い紙との濃淡差で暗い染みを拾います。値を上げるほど被覆部分が増えます。")
+        elif mode == "yellow":
             self.threshold_scale.configure(variable=self.yellow_threshold,from_=0,to=1)
             self.threshold_label.configure(text="黄色の判定しきい値")
             self.classification_hint.configure(text="黄色でない部分を感水と判定します。値を上げるほど被覆部分が増えます。反射・汚れも確認してください。")
@@ -240,6 +307,7 @@ class CardEditor(tk.Toplevel):
             self.threshold_scale.configure(variable=self.threshold,from_=-.3,to=.4)
             self.threshold_label.configure(text="青色の判定しきい値")
             self.classification_hint.configure(text="青色の部分を感水と判定します。値を下げるほど被覆部分が増えます。黒に近い染みは対象外です。")
+        self.last_classification_mode = mode
         self.schedule_preview()
 
     def schedule_preview(self):
@@ -251,7 +319,9 @@ class CardEditor(tk.Toplevel):
     def make_card(self):
         return Card(self.path,[p[:] for p in self.corners],float(self.threshold.get()),float(self.margin.get()),
                     source_size=list(self.image.size),detection=self.detection,source_sha256=self.digest,
-                    classification_mode=self.classification_mode.get(),yellow_threshold=float(self.yellow_threshold.get()))
+                    classification_mode=self.classification_mode.get(),yellow_threshold=float(self.yellow_threshold.get()),
+                    local_threshold=float(self.local_threshold.get()),exclude_glare=self.exclude_glare.get(),
+                    exclusion_regions=[r[:] for r in self.exclusion_regions])
 
     def preview(self):
         if self.pending:
@@ -261,7 +331,7 @@ class CardEditor(tk.Toplevel):
             return False
         try:
             self.card = self.make_card()
-            pct,crop,overlay,_,_ = analyze_card(self.image,self.card)
+            pct,crop,overlay,_,valid = analyze_card(self.image,self.card)
             self.card.coverage = pct
             self.photos = []
             width = max(200,min(470,(self.winfo_width()-55)//2))
@@ -271,7 +341,9 @@ class CardEditor(tk.Toplevel):
                 self.photos.append(photo)
                 panel.configure(image=photo,height=img.height)
             suffix = "  ※ 高被覆率：染みの重なり・飽和に注意" if pct>=80 else ""
-            self.result_text.set(f"被覆率: {pct:.3f} %  |  縁 {self.card.margin:g}% を除外"+suffix)
+            inner_count = int(inner_area(crop.size,self.card.margin).sum())
+            excluded = 100*(inner_count-int(valid.sum()))/inner_count
+            self.result_text.set(f"被覆率: {pct:.3f} %  |  縁 {self.card.margin:g}%  |  光沢・手動除外 {excluded:.2f}%（内側の面積比）"+suffix)
             return True
         except (ValueError,tk.TclError) as exc:
             self.result_text.set(str(exc))
@@ -594,6 +666,7 @@ class Application:
         footer = tk.Frame(self.content,bg=BG)
         footer.pack(side="bottom",fill="x",pady=(12,0))
         button(footer,"実験条件に戻る(B)",self.show_setup).pack(side="left")
+        button(footer,"全画像を濃淡補正に変更…",self.apply_local_classification).pack(side="left",padx=8)
         button(footer,"確定して解析する(N)",self.process,width=22,default="active").pack(side="right")
         info = tk.Frame(self.content,bg=BG)
         info.pack(fill="x",pady=(0,8))
@@ -612,7 +685,7 @@ class Application:
         self.grid_canvas.bind("<Button-1>",self.click_card)
         self.grid_canvas.bind("<Button-3>",self.card_menu)
         self.grid_canvas.bind("<MouseWheel>",lambda e:self.grid_canvas.yview_scroll(-int(e.delta/120),"units"))
-        label(self.content,"黄色: 登録済み   /   白: no data   /   各区画の数値: 被覆率 (%)",font=SMALL,anchor="w").pack(fill="x",pady=(8,0))
+        label(self.content,"黄色: 登録済み   /   白: no data   /   数値: 被覆率 (%)   /   ＊: 判定変更後の確認待ち",font=SMALL,anchor="w").pack(fill="x",pady=(8,0))
         self.defer_idle(self.draw_cards)
         self.status.set("区画を選択して感水紙の画像を指定してください。")
 
@@ -641,6 +714,8 @@ class Application:
                         if px<self.cw-20:
                             canvas.create_rectangle(x+px,y+py,x+px+3,y+py+3,fill=NAVY,outline="")
                     pct = "未解析" if card.coverage is None else f"{card.coverage:.2f} %"
+                    if not card.confirmed:
+                        pct += " ＊"
                     canvas.create_text(x+self.cw/2,y+51,text=pct,fill=NAVY,font=BOLD)
                     name = Path(card.path).name
                     if len(name)>15:
@@ -691,6 +766,26 @@ class Application:
         self.changed = True
         self.invalidate()
         self.show_grid()
+
+    def apply_local_classification(self):
+        if self.busy or not self.cards:
+            return
+        if not messagebox.askyesno("全画像の判定方式",f"登録済み{len(self.cards)}枚を濃淡補正・光沢自動除外に切り替えて再解析します。\n四隅と手動除外範囲は引き継ぎます。\n変更後は各画像の判定を確認してください。",parent=self.root):
+            return
+        cards = {p:replace(c,classification_mode='local_yellow',exclude_glare=True) for p,c in self.cards.items()}
+        def work():
+            for index,((r,c),card) in enumerate(sorted(cards.items()),1):
+                self.progress(f"判定方式を変更中… {index}/{len(cards)}  [R{r+1} C{c+1}]")
+                card.coverage = analyze_card(checked_image(card),card)[0]
+                card.confirmed = False
+            return cards
+        def complete(updated):
+            self.cards = updated
+            self.changed = True
+            self.invalidate()
+            self.show_grid()
+            self.status.set("濃淡補正に変更しました。各画像のピンクと水色の範囲を確認してください。")
+        self.begin_work("全画像の判定方式を変更しています…",work,complete)
 
     def begin_work(self,text,work,complete):
         if self.busy:
@@ -1152,7 +1247,9 @@ class Application:
             "1. 縦横の枚数、中心間隔(m)、総散布量(L)を入力して確定します。\n\n"
             "2. 区画をクリックして画像を指定します。四隅をドラッグし、紙だけを囲みます。"
             "長辺の端から外周に沿って4点指定することもできます。"
-            "青い変色部分がピンクに表示されるよう、しきい値と縁の除外率を調整します。\n\n"
+            "濃淡補正で暗い染みをピンクに表示し、しきい値を調整します。"
+            "光沢の自動除外、または元画像をドラッグする手動除外で、水色の除外範囲を確認します。"
+            "除外部分は被覆率の分母・分子から外します。\n\n"
             "3. 確認欄にチェックして登録し、全体の入力を確定すると解析します。"
             "未入力はno data、被覆率0%の測定とは区別します。\n\n"
             "4. 「図を保存」では表示中の図だけをPNG/JPEG/TIFF/PDF/SVGに保存できます。ファイル名と拡張子を選べます。"

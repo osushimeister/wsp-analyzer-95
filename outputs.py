@@ -26,7 +26,7 @@ from heatmap_colors import color_settings,heatmap_colormap
 from figure_text import apply_label,apply_ticks,cell_value,label_text
 
 from analysis import (VERSION, ASSUMPTION, analyze_card, checked_image,
-                      project_payload, smooth_grid, file_hash)
+                      project_payload, smooth_grid, file_hash, inner_area)
 
 EXPORT_TYPES = [
     ("解析結果一式 (ZIP)", "*.zip"),
@@ -336,11 +336,17 @@ def export_results(parent, config, cards, coverage, volumes, progress=None):
         sources.mkdir()
         audit.mkdir()
         saved_cards = {}
+        exclusion_audit = []
         for (r,c),card in sorted(cards.items()):
             if progress:
                 progress(f"画像と判定記録を保存しています… R{r+1} C{c+1}")
             image = checked_image(card)
             pct,crop,overlay,mask,valid = analyze_card(image,card)
+            inner_pixels = int(inner_area(crop.size,card.margin).sum())
+            exclusion_audit.append({'row_1based':r+1,'column_1based':c+1,
+                'inner_pixels':inner_pixels,'analyzed_pixels':int(valid.sum()),
+                'excluded_percent_of_inner_area':100*(inner_pixels-int(valid.sum()))/inner_pixels,
+                'automatic_glare_exclusion':card.exclude_glare,'manual_regions':card.exclusion_regions})
             if card.coverage is None or abs(pct-card.coverage) > 1e-7:
                 raise ValueError(f"R{r+1} C{c+1}: 画像を再解析してから保存してください。")
             stem = f"R{r+1:03d}_C{c+1:03d}"
@@ -375,11 +381,15 @@ def export_results(parent, config, cards, coverage, volumes, progress=None):
                                      if config.smooth_heatmap else "None; each full cell uses its representative value with no interpolation; missing cells stay masked."),
                     "image_processing":"EXIF orientation; reviewed 4-corner homography to 1520x520; per-card classification method and thresholds; fractional RGB; edge exclusion.",
                     "classification_methods":{
+                        "local_yellow":"Wet if positive yellow excess / locally estimated paper yellow excess <= local_threshold. Reference: 81x81 grey closing and Gaussian sigma 12 at width 1520, scaled with width; denominator floor 0.03.",
                         "yellow":"Wet if (min(R,G)-B)/max(max(R,G,B),1/255) <= yellow_threshold. Neutral/black/white pixels count as wet inside the reviewed paper area.",
                         "blue":"Wet if B-R > threshold, B>=0.8G, saturation>0.12, max(RGB)>0.08 (legacy)."},
                     "card_classification":[{"row_1based":r+1,"column_1based":c+1,
-                        "mode":card.classification_mode,"threshold":card.yellow_threshold if card.classification_mode=="yellow" else card.threshold}
+                        "mode":card.classification_mode,"threshold":(card.local_threshold if card.classification_mode=='local_yellow' else card.yellow_threshold if card.classification_mode=="yellow" else card.threshold)}
                         for (r,c),card in sorted(cards.items())],
+                    "exclusions":exclusion_audit,
+                    "glare_rule":"If enabled: max(RGB)>=max(0.88, median max(RGB)+0.10), saturation<=min(0.65, median saturation-0.15), R>=0.75, G>=0.70. Medians use the inner area after manual exclusion.",
+                    "coverage_denominator":"Analyzed pixels after edge, optional glare, and manual exclusions. Excluded regions are unknown, never counted as dry paper.",
                     "smoothing_is_mass_conserving":False,
                     "quantitative_source":"Cell CSVs; smoothed heatmaps are visualization only, never integrated to estimate volume.",
                     "references":["https://axel.as-1.co.jp/asone/d/4-5747-01/", "https://www.ars.usda.gov/research/publications/publication/?seqNo115=337949"]}

@@ -54,6 +54,15 @@ def run_checks(report_path):
         assert abs(analyze_card(dark,dark_card)[0]-25)<.15
         assert analyze_card(dark,replace(dark_card,classification_mode='blue'))[0]==0
         result['checks']['yellow_classification_dark_stains_and_legacy'] = True
+        warm = Image.new('RGB',(760,260),(190,140,2))
+        ImageDraw.Draw(warm).rectangle((180,100,209,129),fill=(45,34,1))
+        ImageDraw.Draw(warm).rectangle((450,30,479,59),fill=(255,240,220))
+        warm_card = replace(dark_card,classification_mode='local_yellow',exclude_glare=True)
+        _,_,_,wet,valid = analyze_card(warm,warm_card,width=760)
+        assert wet[115,195] and not valid[45,465]
+        _,_,_,_,valid = analyze_card(warm,replace(warm_card,exclusion_regions=[[.5,0,1,1]]),width=760)
+        assert not valid[:,500:].any()
+        result['checks']['local_yellow_glare_and_manual_exclusions'] = True
         cfg = Config(rows=2,cols=2,liters=2,figure_titles={"coverage_heatmap":"","volume_profiles":"Packaging check"})
         cards = {(0,0):card}
         cov = coverage_grid(cfg,cards)

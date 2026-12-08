@@ -6,11 +6,11 @@ from dataclasses import asdict, dataclass, field
 import hashlib
 import math
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageDraw
 from scipy import ndimage
 from scipy.spatial import ConvexHull, QhullError
 
-VERSION = "1.0.5"
+VERSION = "1.0.6"
 ASSUMPTION = (
     "被覆率に比例して総散布量を有効区画に配分した推定値。"
     "全散布量が有効区画内に到達し、被覆率と付着量が比例すると仮定する。"
@@ -67,6 +67,9 @@ class Card:
     source_sha256: str = ""
     classification_mode: str = "yellow"
     yellow_threshold: float = 0.15
+    local_threshold: float = 0.65
+    exclude_glare: bool = False
+    exclusion_regions: list[list[float]] = field(default_factory=list)
 
     def to_dict(self):
         return asdict(self)
@@ -187,12 +190,34 @@ def rectify(image, corners, width=1520):
     return image.transform((width, height), Image.Transform.PERSPECTIVE, coeff, Image.Resampling.BICUBIC)
 
 def validate_classification(card):
-    if card.classification_mode not in ("yellow", "blue"):
+    if card.classification_mode not in ("yellow", "blue", "local_yellow"):
         raise ValueError("液滴判定方式が不正です。")
     if not math.isfinite(card.threshold) or not -.3 <= card.threshold <= .4:
         raise ValueError("液滴判定しきい値は-0.30～0.40にしてください。")
     if not math.isfinite(card.yellow_threshold) or not 0 <= card.yellow_threshold <= 1:
         raise ValueError("黄色の判定しきい値は0～1にしてください。")
+    if not math.isfinite(card.local_threshold) or not 0 <= card.local_threshold <= 1:
+        raise ValueError("濃淡補正のしきい値は0～1にしてください。")
+    if type(card.exclude_glare) is not bool:
+        raise ValueError("光沢除外の設定が不正です。")
+    if not isinstance(card.exclusion_regions,list):
+        raise ValueError("手動除外範囲の設定が不正です。")
+    for region in card.exclusion_regions:
+        try:
+            x0,y0,x1,y1 = region
+            good = all(math.isfinite(v) for v in region) and 0<=x0<x1<=1 and 0<=y0<y1<=1
+        except (TypeError,ValueError):
+            good = False
+        if not good:
+            raise ValueError("手動除外範囲は画像内の長方形で指定してください。")
+
+
+def inner_area(size,margin):
+    w,h = size
+    mx,my = round(w*margin/100),round(h*margin/100)
+    valid = np.zeros((h,w),dtype=bool)
+    valid[my:h-my or None,mx:w-mx or None] = True
+    return valid
 
 
 def analyze_card(image, card, width=1520):
@@ -202,21 +227,42 @@ def analyze_card(image, card, width=1520):
     crop = rectify(image, card.corners, width)
     a = np.asarray(crop, dtype=np.float32) / 255
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    if card.classification_mode == "yellow":
+    hi,lo = a.max(-1),a.min(-1)
+    sat = (hi-lo)/np.maximum(hi,1/255)
+    if card.classification_mode == "local_yellow":
+        strength = np.maximum(np.minimum(r,g)-b,0)
+        window = max(3,round(crop.width*81/1520)) | 1
+        reference = ndimage.grey_closing(strength,size=(window,window),mode="nearest")
+        reference = ndimage.gaussian_filter(reference,sigma=max(.5,crop.width*12/1520),mode="nearest")
+        mask = strength/np.maximum(reference,.03) <= card.local_threshold
+    elif card.classification_mode == "yellow":
         # Normalized yellow excess stays stable under uniform dimming. A
         # neutral or black pixel has zero excess and is counted as wet.
         yellow_score = (np.minimum(r,g)-b) / np.maximum(a.max(-1),1/255)
         mask = yellow_score <= card.yellow_threshold
     else:
-        sat = (a.max(-1) - a.min(-1)) / np.maximum(a.max(-1), 1/255)
         mask = ((b-r) > card.threshold) & (b >= g*.80) & (sat > .12) & (a.max(-1) > .08)
-    mx, my = round(crop.width*card.margin/100), round(crop.height*card.margin/100)
-    valid = np.zeros(mask.shape, dtype=bool)
-    valid[my:crop.height-my or None, mx:crop.width-mx or None] = True
+    inner = inner_area(crop.size,card.margin)
+    valid = inner.copy()
+    if card.exclusion_regions:
+        manual = Image.new('L',image.size,0)
+        draw = ImageDraw.Draw(manual)
+        for x0,y0,x1,y1 in card.exclusion_regions:
+            draw.rectangle((round(x0*(image.width-1)),round(y0*(image.height-1)),
+                            round(x1*(image.width-1)),round(y1*(image.height-1))),fill=255)
+        valid &= np.asarray(rectify(manual,card.corners,width)) < 128
+    if card.exclude_glare and valid.any():
+        bright_limit = max(.88,float(np.median(hi[valid]))+.10)
+        sat_limit = min(.65,float(np.median(sat[valid]))-.15)
+        glare = (hi>=bright_limit)&(sat<=sat_limit)&(r>=.75)&(g>=.70)
+        valid &= ~glare
+    if not valid.any():
+        raise ValueError("除外後に解析可能な領域がありません。四隅・手動除外・光沢除外を確認してください。")
     coverage = 100 * np.count_nonzero(mask & valid) / np.count_nonzero(valid)
     overlay = np.asarray(crop).copy()
     overlay[mask & valid] = [255, 0, 160]
-    overlay[~valid] = (overlay[~valid].astype(float)*.35).astype(np.uint8)
+    overlay[inner & ~valid] = [0,210,255]
+    overlay[~inner] = (overlay[~inner].astype(float)*.35).astype(np.uint8)
     return float(coverage), crop, Image.fromarray(overlay), mask & valid, valid
 
 def coverage_grid(config, cards):
