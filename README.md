@@ -6,16 +6,16 @@ An offline Windows desktop tool for water-sensitive paper coverage and normalize
 
 ## ダウンロード
 
-Windows版 v1.0.6 は、用途に応じて次の2種類から選べます。
+Windows版 v1.0.7 は、用途に応じて次の2種類から選べます。
 
 | 配布形式 | 内容・用途 | ダウンロード |
 | --- | --- | --- |
-| インストーラ単体（通常はこちら） | インストール・既存版の更新に必要なセットアップだけ。ZIPのダウンロードや展開は不要です。約73 MB。 | [WSPAnalyzer95-Setup-1.0.6.exe](https://github.com/osushimeister/wsp-analyzer-95/releases/download/v1.0.6/WSPAnalyzer95-Setup-1.0.6.exe) |
-| フルコンポーネント版 | インストーラ、直接起動できるアプリ本体、対応するソースコード、説明書、ライセンス文書をまとめたZIP。 | [WSPAnalyzer95-1.0.6-Windows-x64.zip](https://github.com/osushimeister/wsp-analyzer-95/releases/download/v1.0.6/WSPAnalyzer95-1.0.6-Windows-x64.zip) |
+| インストーラ単体（通常はこちら） | インストール・既存版の更新に必要なセットアップだけ。ZIPのダウンロードや展開は不要です。約73 MB。 | [WSPAnalyzer95-Setup-1.0.7.exe](https://github.com/osushimeister/wsp-analyzer-95/releases/download/v1.0.7/WSPAnalyzer95-Setup-1.0.7.exe) |
+| フルコンポーネント版 | インストーラ、直接起動できるアプリ本体、対応するソースコード、説明書、ライセンス文書をまとめたZIP。 | [WSPAnalyzer95-1.0.7-Windows-x64.zip](https://github.com/osushimeister/wsp-analyzer-95/releases/download/v1.0.7/WSPAnalyzer95-1.0.7-Windows-x64.zip) |
 
 どちらもPythonの追加インストールは不要です。インストーラ単体はダウンロードしたEXEを実行してください。フルコンポーネント版はZIPを展開し、セットアップを実行するか、`WSPAnalyzer95.exe` を直接起動します。両方とも同じバージョンのアプリです。
 
-[リリースページ](https://github.com/osushimeister/wsp-analyzer-95/releases/latest)には各ファイルとSHA-256を掲載しています。対応する[ソースコード（v1.0.6）](https://github.com/osushimeister/wsp-analyzer-95/archive/refs/tags/v1.0.6.zip)は単独でも取得できます。
+[リリースページ](https://github.com/osushimeister/wsp-analyzer-95/releases/latest)には各ファイルとSHA-256を掲載しています。対応する[ソースコード（v1.0.7）](https://github.com/osushimeister/wsp-analyzer-95/archive/refs/tags/v1.0.7.zip)は単独でも取得できます。
 
 ## 主な機能
 
@@ -73,7 +73,7 @@ py -m venv .venv
 
 1. 配置と散布量を入力し、画像入力画面へ進みます。
 2. 区画をクリックして画像を選びます。紙の四隅・液滴の判定・縁の除外を確認して登録します。
-   新規画像は「濃淡補正（推奨）」で判定します。水色の光沢・手動除外範囲は分母と分子から外します。旧実験は「全画像を濃淡補正に変更…」でまとめて切り替え、各画像を確認できます。
+   新規画像は「濃淡補正」で判定します。水色の光沢・手動除外範囲は分母と分子から外します。旧実験は「全画像を濃淡補正に変更…」でまとめて切り替え、各画像を確認できます。
 3. 「確定して解析する」で結果を表示します。未登録の区画は `no data` として扱います。
 4. 被覆率／推定散布量と、ヒートマップ／方向別グラフ／数値表を切り替えます。
 5. 「配色設定…」「図中文字…」で、表示中の図の配色や文字を編集できます。数式は `$x_i$` や `$\frac{A_d}{A}$` の形式で入力します。日本語は `$` の外に入力できます。

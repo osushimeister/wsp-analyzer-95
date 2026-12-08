@@ -18,7 +18,7 @@ def run_checks(report_path):
         import numpy as np
         from PIL import Image,ImageDraw
         from analysis import Card,Config,analyze_card,coverage_grid,file_hash,volume_grid,parse_project
-        from app import Application
+        from app import Application,CardEditor
         from dataclasses import replace
         from color_dialog import HeatmapColorDialog
         from text_dialog import FigureTextDialog
@@ -72,6 +72,20 @@ def run_checks(report_path):
         root = tk.Tk()
         root.withdraw()
         app = Application(root)
+        root.deiconify()
+        root.update()
+        editor = CardEditor(app,(0,0),str(source),card)
+        editor.geometry('850x600+0+0')
+        root.update()
+        assert editor.preview() and editor.excluded_percent==0
+        root.update()
+        for widget in (editor.confirm_check,editor.commit_button,editor.cancel_button):
+            assert widget.winfo_ismapped()
+            y = widget.winfo_rooty()-editor.winfo_rooty()
+            assert 0<=y and y+widget.winfo_height()<=editor.winfo_height()
+        editor.destroy()
+        root.withdraw()
+        result['checks']['editor_confirmation_layout_and_exclusion_percent'] = True
         app.config,app.cards,app.coverage,app.volumes = cfg,cards,cov,vol
         app.show_grid()
         root.update_idletasks()

@@ -83,8 +83,9 @@ class CardEditor(tk.Toplevel):
         self.title(f"感水紙の確認 — R{position[0]+1} C{position[1]+1}")
         self.transient(app.root)
         sw,sh = self.winfo_screenwidth(),self.winfo_screenheight()
-        self.geometry(f"{min(1040,sw-40)}x{min(790,sh-60)}+{max(0,(sw-1040)//2)}+{max(0,(sh-790)//2)}")
-        self.minsize(850,700)
+        width,height = min(1040,sw-40),min(790,sh-100)
+        self.geometry(f"{width}x{height}+{max(0,(sw-width)//2)}+{max(0,(sh-height-50)//2)}")
+        self.minsize(850,min(600,max(400,sh-100)))
         self.resizable(True,True)
         self.protocol("WM_DELETE_WINDOW",self.destroy)
         apply_classic_frame(self)
@@ -102,33 +103,63 @@ class CardEditor(tk.Toplevel):
         self.pending = None
         self.drag_index = None
         self.photos = []
-        top = tk.Frame(self,bg=BG)
+        # Reserve confirmation controls first; image/settings content can scroll.
+        self.footer = tk.Frame(self,bg=BG)
+        self.footer.pack(side="bottom",fill="x",padx=10,pady=(3,8))
+        self.result_text = tk.StringVar(self,value="計算中…")
+        self.result_label = label(self.footer,textvariable=self.result_text,font=BOLD,anchor="w",justify="left",wraplength=980)
+        self.result_label.pack(fill="x",padx=6,pady=6)
+        self.confirm_check = tk.Checkbutton(self.footer,text="四隅と液滴の判定範囲を確認しました",variable=self.confirmed,
+                       bg=BG,font=FONT,activebackground=BG,anchor="w")
+        self.confirm_check.pack(fill="x",padx=2)
+        bottom = tk.Frame(self.footer,bg=BG,bd=1,relief="sunken")
+        bottom.pack(fill="x",pady=(4,0))
+        self.cancel_button = button(bottom,"キャンセル",self.destroy,width=12)
+        self.cancel_button.pack(side="right",padx=5,pady=6)
+        self.commit_button = button(bottom,"この区画に登録",self.commit,width=16,default="active")
+        self.commit_button.pack(side="right",pady=6)
+        if previous:
+            button(bottom,"no data に戻す",self.remove).pack(side="left",padx=5)
+        viewport_frame = tk.Frame(self,bg=BG)
+        viewport_frame.pack(fill="both",expand=True)
+        self.viewport = tk.Canvas(viewport_frame,bg=BG,highlightthickness=0)
+        scrollbar = tk.Scrollbar(viewport_frame,orient="vertical",command=self.viewport.yview)
+        scrollbar.pack(side="right",fill="y")
+        self.viewport.configure(yscrollcommand=scrollbar.set)
+        self.viewport.pack(side="left",fill="both",expand=True)
+        self.editor_body = tk.Frame(self.viewport,bg=BG)
+        self.body_window = self.viewport.create_window(0,0,window=self.editor_body,anchor="nw")
+        self.viewport.bind("<Configure>",self.resize_editor)
+        self.editor_body.bind("<Configure>",self.resize_editor)
+        self.bind("<MouseWheel>",self.scroll_editor)
+        body = self.editor_body
+        top = tk.Frame(body,bg=BG)
         top.pack(fill="x",padx=12,pady=(8,4))
         label(top,"1. 四隅を紙の端に合わせます。  2. ピンクの判定範囲を確認します。",font=BOLD).pack(anchor="w")
         color = "#800000" if self.detection == "not_found" else NAVY
         msg = "自動検出できませんでした。四隅をドラッグして紙の外周に合わせてください。" if self.detection == "not_found" else "自動検出は候補です。背景を含まず、感水紙だけが囲まれていることを確認してください。"
         tk.Label(top,text=msg,bg=BG,fg=color,font=SMALL,anchor="w").pack(fill="x",pady=4)
-        self.source_canvas = tk.Canvas(self,bg="#808080",height=310,bd=2,relief="sunken",highlightthickness=0,cursor="crosshair")
+        self.source_canvas = tk.Canvas(body,bg="#808080",height=260,bd=2,relief="sunken",highlightthickness=0,cursor="crosshair")
         self.source_canvas.pack(fill="both",expand=True,padx=12)
         self.source_canvas.bind("<Configure>",lambda e:self.draw_source())
         self.source_canvas.bind("<Button-1>",self.begin_drag)
         self.source_canvas.bind("<B1-Motion>",self.drag_corner)
         self.source_canvas.bind("<ButtonRelease-1>",self.finish_drag)
-        controls = tk.Frame(self,bg=BG)
+        controls = tk.Frame(body,bg=BG)
         controls.pack(fill="x",padx=12,pady=6)
         button(controls,"自動検出をやり直す",self.redetect).pack(side="left")
         button(controls,"四隅を順にクリック",self.start_points).pack(side="left",padx=8)
         button(controls,"画像全体を使う",self.use_whole_image).pack(side="left")
         label(controls,Path(path).name,font=SMALL,anchor="e").pack(side="right",fill="x",expand=True)
-        method = tk.Frame(self,bg=BG)
+        method = tk.Frame(body,bg=BG)
         method.pack(fill="x",padx=12)
         label(method,"判定方式").pack(side="left",padx=(0,8))
-        for text,value in [("濃淡補正（推奨）","local_yellow"),("黄色基準（1.0.5）","yellow"),("青色基準（従来）","blue")]:
+        for text,value in [("濃淡補正","local_yellow"),("黄色基準","yellow"),("青色基準","blue")]:
             tk.Radiobutton(method,text=text,variable=self.classification_mode,value=value,
                            bg=BG,font=FONT,activebackground=BG).pack(side="left",padx=4)
-        self.classification_hint = label(self,"",font=SMALL,anchor="w")
+        self.classification_hint = label(body,"",font=SMALL,anchor="w",justify="left",wraplength=980)
         self.classification_hint.pack(fill="x",padx=16)
-        settings = tk.Frame(self,bg=BG)
+        settings = tk.Frame(body,bg=BG)
         settings.pack(fill="x",padx=12)
         self.threshold_label = label(settings,"黄色の判定しきい値")
         self.threshold_label.pack(side="left")
@@ -140,13 +171,13 @@ class CardEditor(tk.Toplevel):
         tk.Spinbox(settings,textvariable=self.margin,from_=0,to=15,increment=.5,width=5,
                    font=FONT,bg="white",command=self.schedule_preview).pack(side="left")
         button(settings,"判定を更新",self.preview).pack(side="right")
-        exclusions = tk.Frame(self,bg=BG)
+        exclusions = tk.Frame(body,bg=BG)
         exclusions.pack(fill="x",padx=12,pady=(3,0))
         tk.Checkbutton(exclusions,text="強い光沢を自動で除外",variable=self.exclude_glare,
                        bg=BG,font=FONT,activebackground=BG).pack(side="left")
         button(exclusions,"除外範囲を指定",self.start_exclusion).pack(side="left",padx=8)
         button(exclusions,"手動除外を解除",self.clear_exclusions).pack(side="left")
-        pair = tk.Frame(self,bg=BG)
+        pair = tk.Frame(body,bg=BG)
         pair.pack(fill="x",padx=12,pady=(4,0))
         self.previews = []
         for text in ["台形補正後 / 76 × 26 mm","判定 / ピンク = 被覆、水色 = 除外、暗部 = 縁"]:
@@ -156,16 +187,6 @@ class CardEditor(tk.Toplevel):
             panel = tk.Label(frame,bg="white",relief="sunken",bd=2,height=1)
             panel.pack(fill="x")
             self.previews.append(panel)
-        self.result_text = tk.StringVar(self,value="計算中…")
-        label(self,textvariable=self.result_text,font=BOLD,anchor="w").pack(fill="x",padx=16,pady=6)
-        tk.Checkbutton(self,text="四隅と液滴の判定範囲を確認しました",variable=self.confirmed,
-                       bg=BG,font=FONT,activebackground=BG,anchor="w").pack(fill="x",padx=12)
-        bottom = tk.Frame(self,bg=BG,bd=1,relief="sunken")
-        bottom.pack(fill="x",padx=10,pady=8)
-        button(bottom,"キャンセル",self.destroy,width=12).pack(side="right",padx=5,pady=6)
-        button(bottom,"この区画に登録",self.commit,width=16,default="active").pack(side="right",pady=6)
-        if previous:
-            button(bottom,"no data に戻す",self.remove).pack(side="left",padx=5)
         self.point_mode = None
         self.threshold.trace_add("write",lambda *args:self.schedule_preview())
         self.yellow_threshold.trace_add("write",lambda *args:self.schedule_preview())
@@ -180,6 +201,38 @@ class CardEditor(tk.Toplevel):
         self.wait_visibility()
         self.focus_set()
         self.grab_set()
+
+    def resize_editor(self,event=None):
+        width = max(1,self.viewport.winfo_width())
+        height = max(self.editor_body.winfo_reqheight(),self.viewport.winfo_height())
+        self.viewport.itemconfigure(self.body_window,width=width,height=height)
+        self.viewport.configure(scrollregion=self.viewport.bbox("all"))
+        self.result_label.configure(wraplength=max(200,width-32))
+        if hasattr(self,"classification_hint"):
+            self.classification_hint.configure(wraplength=max(200,width-32))
+        if hasattr(self,"preview_sources"):
+            self.render_previews()
+
+    def scroll_editor(self,event):
+        if isinstance(event.widget,(tk.Scale,tk.Spinbox,tk.Entry)):
+            return
+        self.viewport.yview_scroll(-int(event.delta/120),"units")
+
+    def render_previews(self,force=False):
+        available = self.viewport.winfo_width()
+        if available<=1:
+            available = self.winfo_width()
+        width = max(200,min(470,(available-55)//2))
+        if not force and getattr(self,"preview_width",None)==width:
+            return
+        self.preview_width = width
+        self.photos = []
+        for panel,original in zip(self.previews,self.preview_sources):
+            img = original.copy()
+            img.thumbnail((width,round(width*26/76)))
+            photo = ImageTk.PhotoImage(img,master=self)
+            self.photos.append(photo)
+            panel.configure(image=photo,height=img.height)
 
     def draw_source(self):
         cw,ch = self.source_canvas.winfo_width(),self.source_canvas.winfo_height()
@@ -333,17 +386,12 @@ class CardEditor(tk.Toplevel):
             self.card = self.make_card()
             pct,crop,overlay,_,valid = analyze_card(self.image,self.card)
             self.card.coverage = pct
-            self.photos = []
-            width = max(200,min(470,(self.winfo_width()-55)//2))
-            for panel,img in zip(self.previews,[crop,overlay]):
-                img.thumbnail((width,round(width*26/76)))
-                photo = ImageTk.PhotoImage(img,master=self)
-                self.photos.append(photo)
-                panel.configure(image=photo,height=img.height)
-            suffix = "  ※ 高被覆率：染みの重なり・飽和に注意" if pct>=80 else ""
             inner_count = int(inner_area(crop.size,self.card.margin).sum())
-            excluded = 100*(inner_count-int(valid.sum()))/inner_count
-            self.result_text.set(f"被覆率: {pct:.3f} %  |  縁 {self.card.margin:g}%  |  光沢・手動除外 {excluded:.2f}%（内側の面積比）"+suffix)
+            self.excluded_percent = 100*(inner_count-int(valid.sum()))/inner_count
+            self.preview_sources = (crop,overlay)
+            self.render_previews(force=True)
+            suffix = "  ※ 高被覆率：染みの重なり・飽和に注意" if pct>=80 else ""
+            self.result_text.set(f"被覆率: {pct:.3f} %  |  縁 {self.card.margin:g}%  |  光沢・手動除外 {self.excluded_percent:.2f}%（内側の面積比）"+suffix)
             return True
         except (ValueError,tk.TclError) as exc:
             self.result_text.set(str(exc))

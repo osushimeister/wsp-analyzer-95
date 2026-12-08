@@ -10,7 +10,7 @@ from PIL import Image, ImageOps, ImageDraw
 from scipy import ndimage
 from scipy.spatial import ConvexHull, QhullError
 
-VERSION = "1.0.6"
+VERSION = "1.0.7"
 ASSUMPTION = (
     "被覆率に比例して総散布量を有効区画に配分した推定値。"
     "全散布量が有効区画内に到達し、被覆率と付着量が比例すると仮定する。"
